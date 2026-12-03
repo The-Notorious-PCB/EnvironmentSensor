@@ -22,7 +22,7 @@ export interface SensorGaugeProps {
  */
 export function SensorGauge({ sensorType, value, unit }: SensorGaugeProps) {
   const threshold = THRESHOLDS[sensorType];
-  const status = getStatus(sensorType, value);
+  const status = getStatus(sensorType, value, unit);
   const color = STATUS_COLOR[status];
   const pct = clamp(((value - threshold.min) / (threshold.max - threshold.min)) * 100, 0, 100);
   const data = [{ value: pct, fill: color }];
@@ -46,7 +46,7 @@ export function SensorGauge({ sensorType, value, unit }: SensorGaugeProps) {
         {value.toFixed(1)} <span className="sensor-gauge-unit">{unit}</span>
       </div>
       <div className="sensor-gauge-status" style={{ color }}>
-        {status.toUpperCase()}
+        {status === "unknown" ? "NO LIMIT FOR THIS UNIT" : status.toUpperCase()}
       </div>
     </div>
   );

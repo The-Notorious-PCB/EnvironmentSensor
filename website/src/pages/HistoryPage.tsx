@@ -6,6 +6,7 @@ import {
   THRESHOLDS,
   ThresholdLineChart,
   withEstimates,
+  withO2Percent,
   type SensorType,
 } from "shared-ui";
 import { ChartModal } from "../components/ChartModal";
@@ -40,7 +41,7 @@ export function HistoryPage() {
     selectedSessionId,
   );
 
-  const grouped = useMemo(() => withEstimates(groupBySensorAndNode(readings)), [readings]);
+  const grouped = useMemo(() => withEstimates(groupBySensorAndNode(withO2Percent(readings))), [readings]);
   const sensorsWithData = SENSOR_TYPES.filter((sensorType) => grouped[sensorType]);
 
   if (!deviceId) {

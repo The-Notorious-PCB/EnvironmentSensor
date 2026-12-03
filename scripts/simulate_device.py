@@ -44,7 +44,7 @@ DEVICE_NAME = "test"
 # shared-ui/src/config/thresholds.ts's "ok" range for each sensor, jitter
 # is a rough random walk so the charts don't look like a flat line.
 SENSORS = [
-    ("o2", "kPa", 21.5, 0.4),
+    ("o2", "%", 20.9, 0.2),
     ("co2", "ppm", 600.0, 80.0),
     ("temperature", "degC", 22.0, 0.8),
     ("humidity", "%RH", 40.0, 5.0),

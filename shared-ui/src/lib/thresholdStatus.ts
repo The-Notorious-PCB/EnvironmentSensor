@@ -3,9 +3,11 @@ import type { SensorType } from "../types";
 
 export type ThresholdStatus = "ok" | "warn" | "danger" | "unknown";
 
-export function getStatus(sensorType: SensorType, value: number): ThresholdStatus {
+/** "unknown" if `unit` isn't the one the limits are written in: a value in
+ * another unit must not be judged against them. */
+export function getStatus(sensorType: SensorType, value: number, unit: string): ThresholdStatus {
   const threshold = THRESHOLDS[sensorType];
-  if (!threshold) return "unknown";
+  if (!threshold || unit !== threshold.unit) return "unknown";
 
   const [okLow, okHigh] = threshold.okRange;
   if (value >= okLow && value <= okHigh) return "ok";

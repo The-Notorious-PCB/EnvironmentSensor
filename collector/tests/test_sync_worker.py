@@ -10,7 +10,8 @@ from tenacity import stop_after_attempt, wait_fixed
 
 from app.database import init_db, make_engine
 from app.models.db import Reading
-from app.sync.worker import _sync_once, run_sync_worker
+from app.models.db import Session as SessionRow
+from app.sync.worker import _count_held_back, _sync_once, run_sync_worker
 
 FAST_RETRY = dict(retry_stop=stop_after_attempt(3), retry_wait=wait_fixed(0))
 SYNC_URL = "https://example.supabase.co/rest/v1/rpc/ingest_readings"
@@ -34,9 +35,12 @@ def base_reading(**overrides) -> dict:
 
 
 def engine_with_readings(rows: list) -> object:
+    """Also adds session-1, recorded as DEVICE_ID, with its details already
+    synced so only the readings are left to send."""
     engine = make_engine("sqlite://")
     init_db(engine)
     with DBSession(engine) as db:
+        db.add(SessionRow(**base_session(synced=True)))
         for row in rows:
             db.add(Reading(**row))
         db.commit()
@@ -185,9 +189,54 @@ async def test_sync_once_skips_already_synced_rows():
     assert called is False
 
 
+async def test_sync_once_leaves_other_devices_readings_alone():
+    engine = engine_with_readings([
+        base_reading(seq=1),
+        base_reading(seq=2, session_id="other-device"),
+        base_reading(seq=3, session_id="no-device"),
+    ])
+    with DBSession(engine) as db:
+        db.add(SessionRow(**base_session(session_id="other-device", device_id="someone-else")))
+        db.add(SessionRow(**base_session(session_id="no-device", device_id=None)))
+        db.commit()
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json=1)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    assert await sync_once(engine, client) == 1
+    assert await sync_once(engine, client) == 0
+    assert _count_held_back(engine, DEVICE_ID) == 2
+    # ...and it goes out once the collector runs as the device that recorded it
+    assert await sync_once(engine, client, device_id="someone-else") == 1
+    await client.aclose()
+
+    assert [(b["p_device_id"], [r["seq"] for r in b["p_readings"]]) for b in sent] == [
+        (DEVICE_ID, [1]),
+        ("someone-else", [2]),
+    ]
+    with DBSession(engine) as db:
+        assert {r.seq for r in db.exec(select(Reading)) if not r.synced} == {3}
+
+
+async def test_other_devices_readings_dont_fill_the_batch():
+    # A backlog bigger than a batch must not block this device's readings.
+    engine = engine_with_readings(
+        [base_reading(seq=i, session_id="other-device") for i in range(5)] + [base_reading(seq=9)]
+    )
+    with DBSession(engine) as db:
+        db.add(SessionRow(**base_session(session_id="other-device", device_id="someone-else")))
+        db.commit()
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=1)))
+    assert await sync_once(engine, client, batch_size=2) == 1
+    await client.aclose()
+
+
 async def test_run_sync_worker_loops_and_picks_up_new_rows():
-    engine = make_engine("sqlite://")
-    init_db(engine)
+    engine = engine_with_readings([])
     requests = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -299,8 +348,6 @@ SESSION_URL = "https://example.supabase.co/rest/v1/rpc/upsert_session"
 
 
 def engine_with_sessions(rows: list) -> object:
-    from app.models.db import Session as SessionRow
-
     engine = make_engine("sqlite://")
     init_db(engine)
     with DBSession(engine) as db:
@@ -324,7 +371,6 @@ def base_session(**overrides) -> dict:
 
 
 async def test_sync_sessions_sends_this_devices_unsynced_sessions_and_marks_them():
-    from app.models.db import Session as SessionRow
     from app.sync.worker import _sync_sessions_once
 
     engine = engine_with_sessions([
@@ -355,7 +401,6 @@ async def test_sync_sessions_sends_this_devices_unsynced_sessions_and_marks_them
 
 
 async def test_sync_sessions_failure_leaves_session_unsynced():
-    from app.models.db import Session as SessionRow
     from app.sync.worker import _sync_sessions_once
 
     engine = engine_with_sessions([base_session()])
@@ -373,7 +418,6 @@ async def test_sync_sessions_failure_leaves_session_unsynced():
 
 
 async def test_session_stopped_during_send_stays_unsynced():
-    from app.models.db import Session as SessionRow
     from app.sync.worker import _sync_sessions_once
 
     engine = engine_with_sessions([base_session()])
@@ -396,10 +440,8 @@ async def test_session_stopped_during_send_stays_unsynced():
 
 async def test_run_sync_worker_keeps_syncing_readings_when_session_sync_fails():
     engine = engine_with_readings([base_reading(seq=1)])
-    from app.models.db import Session as SessionRow
-
     with DBSession(engine) as db:
-        db.add(SessionRow(**base_session()))
+        db.add(SessionRow(**base_session(session_id="session-2")))
         db.commit()
     paths = []
 

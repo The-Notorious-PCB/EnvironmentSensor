@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { LiveEstimates } from "shared-ui";
-import type { SeriesByNode, SensorType } from "shared-ui";
+import { appendRecent, LiveEstimates, LiveO2Percent } from "shared-ui";
+import type { LatestByNode, SeriesByNode, SensorType } from "shared-ui";
 import { supabase } from "../lib/supabaseClient";
 import type { ReadingRow } from "../types";
 
-const HISTORY_LIMIT = 60; // points kept per (sensor_type, node_id) for the rolling chart
 
 export interface UseDeviceRealtime {
-  latest: Partial<Record<SensorType, ReadingRow>>;
+  latest: LatestByNode<ReadingRow>;
   history: Partial<Record<SensorType, SeriesByNode>>;
   /** True once the Realtime channel is actually subscribed — not the same
    * as "receiving data": a quiet device can be subscribed with no readings
@@ -28,7 +27,7 @@ export interface UseDeviceRealtime {
  * shared/device-registration.md.
  */
 export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealtime {
-  const [latest, setLatest] = useState<Partial<Record<SensorType, ReadingRow>>>({});
+  const [latest, setLatest] = useState<LatestByNode<ReadingRow>>({});
   const [history, setHistory] = useState<Partial<Record<SensorType, SeriesByNode>>>({});
   const [connected, setConnected] = useState(false);
 
@@ -39,9 +38,10 @@ export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealti
 
     if (!deviceId) return;
 
-    // Estimator state lives for the whole subscription, not the 60-point
+    // Estimator state lives for the whole subscription, not the short
     // chart buffer: the slow temperature model needs minutes of history.
     const estimates = new LiveEstimates();
+    const o2Percent = new LiveO2Percent();
 
     const channel = supabase
       .channel(`readings-device-${deviceId}`)
@@ -54,18 +54,16 @@ export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealti
           filter: `device_id=eq.${deviceId}`,
         },
         (payload) => {
-          const reading = payload.new as ReadingRow;
+          const reading = o2Percent.convert(payload.new as ReadingRow);
           const point = estimates.point(reading);
-          setLatest((prev) => ({ ...prev, [reading.sensor_type]: reading }));
-          setHistory((prev) => {
-            const bySensor = prev[reading.sensor_type] ?? {};
-            const nodeSeries = bySensor[reading.node_id] ?? [];
-            const updated = [...nodeSeries, point].slice(-HISTORY_LIMIT);
-            return {
-              ...prev,
-              [reading.sensor_type]: { ...bySensor, [reading.node_id]: updated },
-            };
-          });
+          setLatest((prev) => ({
+            ...prev,
+            [reading.sensor_type]: { ...prev[reading.sensor_type], [reading.node_id]: reading },
+          }));
+          setHistory((prev) => ({
+            ...prev,
+            [reading.sensor_type]: appendRecent(prev[reading.sensor_type], reading.node_id, point),
+          }));
         },
       )
       .subscribe((status) => {

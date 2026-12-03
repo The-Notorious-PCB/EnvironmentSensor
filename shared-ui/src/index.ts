@@ -7,6 +7,11 @@ export type { ThresholdStatus } from "./lib/thresholdStatus";
 export { groupBySensorAndNode } from "./lib/groupReadings";
 export type { SeriesPoint, SeriesByNode } from "./lib/groupReadings";
 
+export { worstReading, SILENT_AFTER_MS } from "./lib/worstReading";
+export type { LatestByNode, Worst } from "./lib/worstReading";
+export { LiveO2Percent, withO2Percent } from "./lib/o2Percent";
+
+export { appendRecent, LIVE_WINDOW_MS } from "./lib/recentHistory";
 export { fitAxis } from "./lib/axisDomain";
 export { LagEstimator, LiveEstimates, lagParamsFor, withEstimates } from "./lib/lagEstimate";
 export type { LagParams, OneTauParams, TwoTauParams } from "./lib/lagEstimate";

@@ -8,6 +8,7 @@ function reading(overrides: Partial<MinimalReading>): MinimalReading {
     sensor_type: "co2",
     value: 800,
     timestamp: "2026-09-17T14:00:00Z",
+    unit: "ppm",
     ...overrides,
   };
 }
@@ -25,11 +26,11 @@ describe("groupBySensorAndNode", () => {
 
     expect(Object.keys(grouped).sort()).toEqual(["co2", "temperature"]);
     expect(grouped.co2?.["helmet-01"]).toEqual([
-      { timestamp: "t1", value: 800 },
-      { timestamp: "t2", value: 810 },
+      { timestamp: "t1", value: 800, unit: "ppm" },
+      { timestamp: "t2", value: 810, unit: "ppm" },
     ]);
-    expect(grouped.co2?.["chest-01"]).toEqual([{ timestamp: "t1", value: 790 }]);
-    expect(grouped.temperature?.["helmet-01"]).toEqual([{ timestamp: "t1", value: 22 }]);
+    expect(grouped.co2?.["chest-01"]).toEqual([{ timestamp: "t1", value: 790, unit: "ppm" }]);
+    expect(grouped.temperature?.["helmet-01"]).toEqual([{ timestamp: "t1", value: 22, unit: "ppm" }]);
   });
 
   it("returns an empty object for an empty input", () => {
@@ -50,6 +51,6 @@ describe("groupBySensorAndNode", () => {
     };
 
     const grouped = groupBySensorAndNode([fullRow]);
-    expect(grouped.co2?.["helmet-01"]).toEqual([{ timestamp: "t1", value: 800 }]);
+    expect(grouped.co2?.["helmet-01"]).toEqual([{ timestamp: "t1", value: 800, unit: "ppm" }]);
   });
 });

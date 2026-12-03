@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { LiveEstimates } from "shared-ui";
-import type { SeriesByNode } from "shared-ui";
+import { appendRecent, LiveEstimates, LiveO2Percent } from "shared-ui";
+import type { LatestByNode, SeriesByNode } from "shared-ui";
 import { liveWebSocketUrl } from "../lib/api";
 import type { LiveReading, SensorType } from "../types/reading";
 
-const HISTORY_LIMIT = 60; // points kept per (sensor_type, node_id) for the rolling chart
 const RECONNECT_DELAY_MS = 2000;
 
 export interface UseLiveReadings {
-  latest: Partial<Record<SensorType, LiveReading>>;
+  latest: LatestByNode<LiveReading>;
   history: Partial<Record<SensorType, SeriesByNode>>;
   connected: boolean;
 }
 
-/** Connects to the collector's /ws/live endpoint, keeping the most recent
- * reading per sensor type and a rolling history per (sensor_type, node_id)
+/** Connects to the collector's /ws/live endpoint, keeping each node's most
+ * recent reading per sensor type and a rolling history per (sensor_type, node_id)
  * for charting. Reconnects with a fixed delay on drop — mirrors the
  * collector's own serial-reader reconnect philosophy: a dropped connection
  * is expected, not fatal.
  */
 export function useLiveReadings(): UseLiveReadings {
-  const [latest, setLatest] = useState<Partial<Record<SensorType, LiveReading>>>({});
+  const [latest, setLatest] = useState<LatestByNode<LiveReading>>({});
   const [history, setHistory] = useState<Partial<Record<SensorType, SeriesByNode>>>({});
   const [connected, setConnected] = useState(false);
   const cancelledRef = useRef(false);
@@ -30,8 +29,9 @@ export function useLiveReadings(): UseLiveReadings {
     let socket: WebSocket | undefined;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     // Estimator state lives for the whole session (across reconnects), not
-    // the 60-point chart buffer: the slow temperature model needs minutes.
+    // the short chart buffer: the slow temperature model needs minutes.
     const estimates = new LiveEstimates();
+    const o2Percent = new LiveO2Percent();
 
     function connect() {
       socket = new WebSocket(liveWebSocketUrl());
@@ -53,22 +53,20 @@ export function useLiveReadings(): UseLiveReadings {
       socket.onmessage = (event: MessageEvent<string>) => {
         let reading: LiveReading;
         try {
-          reading = JSON.parse(event.data);
+          reading = o2Percent.convert(JSON.parse(event.data) as LiveReading);
         } catch {
           return; // malformed message — drop it, don't crash the feed
         }
         const point = estimates.point(reading);
 
-        setLatest((prev) => ({ ...prev, [reading.sensor_type]: reading }));
-        setHistory((prev) => {
-          const bySensor = prev[reading.sensor_type] ?? {};
-          const nodeSeries = bySensor[reading.node_id] ?? [];
-          const updated = [...nodeSeries, point].slice(-HISTORY_LIMIT);
-          return {
-            ...prev,
-            [reading.sensor_type]: { ...bySensor, [reading.node_id]: updated },
-          };
-        });
+        setLatest((prev) => ({
+          ...prev,
+          [reading.sensor_type]: { ...prev[reading.sensor_type], [reading.node_id]: reading },
+        }));
+        setHistory((prev) => ({
+          ...prev,
+          [reading.sensor_type]: appendRecent(prev[reading.sensor_type], reading.node_id, point),
+        }));
       };
     }
 

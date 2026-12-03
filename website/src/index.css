@@ -193,6 +193,19 @@ body {
   color: var(--text-muted);
 }
 
+.sensor-panel-node {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.sensor-panel-silent {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--danger-text);
+}
+
 .sensor-gauge-status {
   font-size: 0.75rem;
   font-weight: 600;

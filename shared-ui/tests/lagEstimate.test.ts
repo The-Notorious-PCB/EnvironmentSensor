@@ -97,6 +97,7 @@ describe("withEstimates / LiveEstimates", () => {
   const series = Array.from({ length: 20 }, (_, i) => ({
     timestamp: new Date(Date.UTC(2026, 9, 18, 21, 0, i)).toISOString(),
     value: 24,
+    unit: "degC",
   }));
 
   it("adds estimates only for calibrated nodes, after warm-up", () => {

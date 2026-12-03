@@ -14,4 +14,7 @@ export interface MinimalReading {
   node_id: string;
   timestamp: string;
   value: number;
+  unit: string;
+  /** A node's readings from an earlier session are ignored by worstReading. */
+  session_id?: string;
 }

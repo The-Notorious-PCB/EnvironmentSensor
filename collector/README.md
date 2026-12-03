@@ -107,6 +107,9 @@ RPC, which checks the device's API key like `ingest_readings`. A session is
 sent when it starts and again when it stops. Each session records the
 device the collector ran as when it started (`COLLECTOR_DEVICE_ID`), and is
 only ever sent under that device, since one laptop's database can hold
-several devices' sessions. Sessions recorded before this was added aren't
+several devices' sessions. Readings follow the same rule: another device's
+unsent readings wait until the collector runs as that device, and readings
+from a session with no device set are never sent (both are counted in a
+startup warning). Sessions recorded before this was added aren't
 sent. If the `sessions` migration isn't applied yet, the collector logs a
 warning once a minute and readings sync as normal.

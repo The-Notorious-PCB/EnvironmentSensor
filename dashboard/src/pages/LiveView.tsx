@@ -15,7 +15,7 @@ export function LiveView() {
           <SensorPanel
             key={sensorType}
             sensorType={sensorType}
-            latest={latest[sensorType]}
+            latestByNode={latest[sensorType]}
             seriesByNode={history[sensorType] ?? {}}
           />
         ))}

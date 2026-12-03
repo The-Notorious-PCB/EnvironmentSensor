@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { SENSOR_TYPES, SensorPanel, THRESHOLDS, ThresholdLineChart, type SensorType } from "shared-ui";
+import { SENSOR_TYPES, SensorPanel, THRESHOLDS, ThresholdLineChart, worstReading, type SensorType } from "shared-ui";
 import { ChartModal } from "../components/ChartModal";
 import { EstimateToggle } from "../components/EstimateToggle";
 import { ExpandablePanel } from "../components/ExpandablePanel";
@@ -39,6 +39,7 @@ export function LiveViewPage() {
     );
   }
 
+  const expandedWorst = expanded ? worstReading(latest[expanded]) : undefined;
   const device = devices.find((d) => d.id === deviceId);
 
   return (
@@ -66,7 +67,7 @@ export function LiveViewPage() {
           >
             <SensorPanel
               sensorType={sensorType}
-              latest={latest[sensorType]}
+              latestByNode={latest[sensorType]}
               seriesByNode={history[sensorType] ?? {}}
               showEstimate={showEstimates}
             />
@@ -79,10 +80,11 @@ export function LiveViewPage() {
           title={
             <>
               {THRESHOLDS[expanded].label}
-              {latest[expanded] && (
+              {expandedWorst && (
                 <span className="chart-modal-latest">
                   {" "}
-                  {Number(latest[expanded]!.value.toFixed(2))} {latest[expanded]!.unit}
+                  {Number(expandedWorst.reading.value.toFixed(2))} {expandedWorst.reading.unit}
+                  {expandedWorst.nodeCount > 1 && ` (${expandedWorst.reading.node_id})`}
                 </span>
               )}
             </>

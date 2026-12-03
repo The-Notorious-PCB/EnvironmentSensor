@@ -34,6 +34,10 @@ Currently defined:
 - `humidity`
 - `pressure`
 
+`o2` may be sent as `%` (by volume) or as `kPa` (partial pressure). The
+dashboard and website show percent, and convert `kPa` using the same node's
+`pressure` readings, so a node sending `kPa` should send `pressure` too.
+
 More will be added later (particulates per the project's "bonus" requirement,
 possibly others). Two deliberate design choices to keep that cheap:
 

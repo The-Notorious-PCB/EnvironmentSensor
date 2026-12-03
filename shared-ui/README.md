@@ -17,9 +17,15 @@ src/
                          (written by BreadBoardTest/tools/lag_response.py
                          or calibrate_lag.py --save-params; see ../README.md)
   lib/
-    thresholdStatus.ts    value -> ok/warn/danger
+    thresholdStatus.ts    value + unit -> ok/warn/danger (unknown if the unit
+                           isn't the one the limits are written in)
+    worstReading.ts        which node's reading a live gauge shows
+    o2Percent.ts           O2 in kPa -> percent, using the node's own pressure
     groupReadings.ts       flat readings -> sensor_type -> node_id series
     axisDomain.ts          y-axis fitted to the data
+    timeAxis.ts            x-axis: all nodes' points on one true time axis
+    recentHistory.ts       what a live chart keeps (the last 2 minutes)
+    seriesColors.ts        which color slot each node's lines take
     lagEstimate.ts         lag-compensated estimates: LiveEstimates for
                            live streams, withEstimates for whole sessions
                            (one_tau, step-aware one_tau for sensors that
@@ -46,10 +52,10 @@ define, in its own global CSS:
   light/dark theme).
 - Optionally `--series-1` … `--series-8`, the line colors. Unset, they fall
   back to the light-surface steps in `ThresholdLineChart.tsx`; both apps
-  set the dark-surface steps in their dark-theme block. Node *i*'s reading
-  uses slot 2*i*+1 and its estimate slot 2*i*+2 (one node: blue reading,
-  orange estimate).
-- Classes `.sensor-panel`, `.sensor-panel-empty`, `.sensor-gauge`,
+  set the dark-surface steps in their dark-theme block. Up to eight nodes get
+  a color each (`seriesColors.ts`; one node: blue reading, orange estimate).
+- Classes `.sensor-panel`, `.sensor-panel-empty`, `.sensor-panel-node`,
+  `.sensor-panel-silent`, `.sensor-gauge`,
   `.sensor-gauge-value`, `.sensor-gauge-unit`, `.sensor-gauge-status`.
 
 See `dashboard/src/index.css` or `website/src/index.css` for a working
@@ -59,7 +65,7 @@ example of all of these.
 
 To work on this package directly (not through a consuming app):
 `npm install && npm test && npm run typecheck` from this directory. Tests
-cover the pure logic (`thresholdStatus`, `groupReadings`) only —
+cover the pure logic in `lib/` only —
 deliberately not component rendering tests, since Recharts + jsdom needs a
 `ResizeObserver` polyfill to render meaningfully and it wasn't worth the
 setup for a scaffold; dashboard's and website's own Playwright-driven

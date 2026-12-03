@@ -4,6 +4,7 @@ import time
 from typing import List, Optional
 
 import httpx
+from sqlalchemy import func, or_
 from sqlmodel import Session as DBSession
 from sqlmodel import select
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
@@ -35,15 +36,36 @@ def _reading_payload(reading: Reading) -> dict:
     }
 
 
-def _fetch_unsynced_batch(engine, limit: int) -> List[Reading]:
+def _fetch_unsynced_batch(engine, device_id: str, limit: int) -> List[Reading]:
+    """Only readings from sessions recorded as `device_id`. One laptop's
+    database can hold readings of several devices, and ingest_readings tags
+    the whole batch with the calling device, so another device's leftovers
+    would be stored as this one's. They wait until the collector next runs as
+    their own device."""
     with DBSession(engine) as db:
         statement = (
             select(Reading)
+            .join(SessionRow, SessionRow.session_id == Reading.session_id)
             .where(Reading.synced == False)  # noqa: E712 — SQLAlchemy needs `==`, not `is`
+            .where(SessionRow.device_id == device_id)
             .order_by(Reading.id)
             .limit(limit)
         )
         return list(db.exec(statement))
+
+
+def _count_held_back(engine, device_id: str) -> int:
+    """Unsynced readings _fetch_unsynced_batch leaves alone: they belong to
+    another device, or to a session recorded with no device set."""
+    with DBSession(engine) as db:
+        statement = (
+            select(func.count())
+            .select_from(Reading)
+            .join(SessionRow, SessionRow.session_id == Reading.session_id, isouter=True)
+            .where(Reading.synced == False)  # noqa: E712
+            .where(or_(SessionRow.device_id.is_(None), SessionRow.device_id != device_id))
+        )
+        return db.exec(statement).one()
 
 
 def _mark_synced(engine, reading_ids: List[int]) -> None:
@@ -102,7 +124,7 @@ async def _sync_once(
     sensor_arrays.last_seen_at, both server-side; nothing extra is needed
     here for either.
     """
-    batch = await asyncio.to_thread(_fetch_unsynced_batch, engine, batch_size)
+    batch = await asyncio.to_thread(_fetch_unsynced_batch, engine, device_id, batch_size)
     if not batch:
         return 0
 
@@ -232,6 +254,14 @@ async def run_sync_worker(
         # are frequent (interval_seconds defaults to 3).
         "Prefer": "return=minimal",
     }
+
+    held_back = await asyncio.to_thread(_count_held_back, engine, device_id)
+    if held_back:
+        logger.warning(
+            "sync: leaving %d unsynced reading(s) alone: they were recorded as another device "
+            "(they upload when the collector runs as that device) or with no device set",
+            held_back,
+        )
 
     try:
         while True:

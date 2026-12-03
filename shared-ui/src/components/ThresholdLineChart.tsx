@@ -13,6 +13,8 @@ import { useMemo } from "react";
 import { THRESHOLDS } from "../config/thresholds";
 import { fitAxis } from "../lib/axisDomain";
 import type { SeriesByNode } from "../lib/groupReadings";
+import { seriesSlots } from "../lib/seriesColors";
+import { chartRows, timeAxis } from "../lib/timeAxis";
 import type { SensorType } from "../types";
 
 // Categorical series colors, in a fixed order validated for colour-vision
@@ -27,15 +29,8 @@ function seriesColor(slot: number): string {
   return `var(--series-${i + 1}, ${SERIES_COLORS[i]})`;
 }
 
-// Node i's real line takes slot 2i and its estimate slot 2i + 1, so with one
-// node (the usual case) the reading is blue and the estimate orange, and
-// every node's estimate is a different hue from every real line.
-const realColor = (nodeIndex: number) => seriesColor(2 * nodeIndex);
-const estimateColor = (nodeIndex: number) => seriesColor(2 * nodeIndex + 1);
-
-function formatTime(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleTimeString();
+function formatTime(t: number): string {
+  return new Date(t).toLocaleTimeString();
 }
 
 export interface ThresholdLineChartProps {
@@ -57,12 +52,14 @@ export interface ThresholdLineChartProps {
  * are drawn as background shading rather than coloring the line itself,
  * since a single node can have multiple points at different statuses.
  *
+ * The x-axis is true time, shared by all nodes (lib/timeAxis.ts).
+ *
  * The y-axis fits the data (see lib/axisDomain.ts) rather than spanning the
  * sensor's whole display range, so small changes are visible; the bands are
  * clipped to whatever range is showing.
  *
  * Points carrying an `estimate` (lib/lagEstimate.ts) get a second, dashed
- * line in a different colour (see realColor/estimateColor): the
+ * line in a different colour (see lib/seriesColors.ts): the
  * lag-compensated estimate of the true level. `showEstimate={false}` hides
  * it, and the y-axis then fits the readings alone.
  *
@@ -80,6 +77,8 @@ export function ThresholdLineChart({
   const estimatedNodeIds = showEstimate
     ? nodeIds.filter((id) => seriesByNode[id].some((p) => p.estimate !== undefined))
     : [];
+  // Values in another unit can't be read against the limits, so no bands then.
+  const judgeable = nodeIds.every((id) => seriesByNode[id].every((point) => point.unit === threshold.unit));
   const axis = useMemo(
     () =>
       fitAxis(
@@ -94,15 +93,33 @@ export function ThresholdLineChart({
     [seriesByNode, threshold, showEstimate],
   );
 
+  const rows = useMemo(() => chartRows(seriesByNode), [seriesByNode]);
+  const time = useMemo(() => timeAxis(rows), [rows]);
+  const slots = seriesSlots(nodeIds.length);
+
+  const [okLow, okHigh] = threshold.okRange;
+  const [warnLow, warnHigh] = threshold.warnRange;
+  const bands = (
+    [
+      [threshold.min, warnLow, "#ef4444", 0.08],
+      [warnLow, okLow, "#eab308", 0.08],
+      [okLow, okHigh, "#22c55e", 0.06],
+      [okHigh, warnHigh, "#eab308", 0.08],
+      [warnHigh, threshold.max, "#ef4444", 0.08],
+    ] as [number, number, string, number][]
+  ).filter(([from, to]) => to > from); // O2 has no yellow band on its low side
+
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
+      <LineChart data={rows} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
         <XAxis
-          dataKey="timestamp"
+          dataKey="t"
+          type="number"
+          scale="time"
+          domain={time?.domain}
+          ticks={time?.ticks}
           tickFormatter={formatTime}
-          type="category"
-          allowDuplicatedCategory={false}
           stroke="var(--chart-axis)"
           tick={{ fontSize: 11 }}
         />
@@ -119,35 +136,29 @@ export function ThresholdLineChart({
           // The tooltip box is always white, but its label inherits the page's
           // text color, which is near-white on the dark theme.
           labelStyle={{ color: "#000" }}
-          formatter={(value: number, name: string) => [
-            `${Number(value.toFixed(2))} ${threshold.unit}`,
+          formatter={(value: number, name: string, item) => [
+            `${Number(value.toFixed(2))} ${item.payload?.[`u${String(item.dataKey).slice(1)}`] ?? threshold.unit}`,
             name,
           ]}
         />
-        <ReferenceArea ifOverflow="hidden" y1={threshold.min} y2={threshold.warnRange[0]} fill="#ef4444" fillOpacity={0.08} />
-        <ReferenceArea
-          ifOverflow="hidden"
-          y1={threshold.warnRange[0]}
-          y2={threshold.okRange[0]}
-          fill="#eab308"
-          fillOpacity={0.08}
-        />
-        <ReferenceArea ifOverflow="hidden" y1={threshold.okRange[0]} y2={threshold.okRange[1]} fill="#22c55e" fillOpacity={0.06} />
-        <ReferenceArea
-          ifOverflow="hidden"
-          y1={threshold.okRange[1]}
-          y2={threshold.warnRange[1]}
-          fill="#eab308"
-          fillOpacity={0.08}
-        />
-        <ReferenceArea ifOverflow="hidden" y1={threshold.warnRange[1]} y2={threshold.max} fill="#ef4444" fillOpacity={0.08} />
+        {judgeable &&
+          bands.map(([from, to, color, opacity]) => (
+            <ReferenceArea
+              key={`${from}-${to}-${color}`}
+              ifOverflow="hidden"
+              y1={from}
+              y2={to}
+              fill={color}
+              fillOpacity={opacity}
+            />
+          ))}
         {nodeIds.map((nodeId, i) => (
           <Line
             key={nodeId}
-            data={seriesByNode[nodeId]}
-            dataKey="value"
+            dataKey={`v${i}`}
             name={nodeId}
-            stroke={realColor(i)}
+            stroke={seriesColor(slots.real[i])}
+            connectNulls // other nodes' readings fall between this node's
             strokeWidth={2}
             dot={false}
             isAnimationActive={false}
@@ -156,10 +167,10 @@ export function ThresholdLineChart({
         {estimatedNodeIds.map((nodeId) => (
           <Line
             key={`${nodeId}-estimate`}
-            data={seriesByNode[nodeId]}
-            dataKey="estimate"
+            dataKey={`e${nodeIds.indexOf(nodeId)}`}
+            connectNulls
             name={`${nodeId} (estimated)`}
-            stroke={estimateColor(nodeIds.indexOf(nodeId))}
+            stroke={seriesColor(slots.estimate[nodeIds.indexOf(nodeId)])}
             strokeWidth={2}
             strokeDasharray="6 4"
             dot={false}

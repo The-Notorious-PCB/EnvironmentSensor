@@ -213,7 +213,7 @@ export class LiveEstimates {
       const params = lagParamsFor(reading.node_id, reading.sensor_type);
       this.estimators.set(key, params ? new LagEstimator(params) : null);
     }
-    const point: SeriesPoint = { timestamp: reading.timestamp, value: reading.value };
+    const point: SeriesPoint = { timestamp: reading.timestamp, value: reading.value, unit: reading.unit };
     const estimator = this.estimators.get(key);
     if (estimator) {
       const estimate = estimator.push(Date.parse(reading.timestamp) / 1000, reading.value);
