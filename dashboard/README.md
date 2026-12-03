@@ -13,7 +13,7 @@ src/
                           from shared-ui — see that file's note)
   lib/api.ts               REST fetch + WebSocket URL helpers
   hooks/
-    useLiveReadings.ts       /ws/live client — latest value + rolling
+    useLiveReadings.ts       /ws/live client — latest value + session
                              history per sensor_type (with the lag-
                              compensated estimate for calibrated nodes),
                              auto-reconnects

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { appendRecent, LIVE_WINDOW_MS } from "../src/lib/recentHistory";
+import { LIVE_WINDOW_MS } from "../src/lib/liveState";
 import { seriesSlots } from "../src/lib/seriesColors";
-import { chartRows, timeAxis } from "../src/lib/timeAxis";
+import { chartRows, liveAxis, PAST_SHARE, timeAxis } from "../src/lib/timeAxis";
 
 const at = (s: number, value = 1, estimate?: number) => ({
   timestamp: new Date(Date.UTC(2026, 0, 1) + s * 1000).toISOString(),
@@ -53,17 +53,39 @@ describe("timeAxis", () => {
   });
 });
 
-describe("appendRecent", () => {
-  it("drops a silent node's old points but keeps its place", () => {
-    const later = LIVE_WINDOW_MS / 1000 + 1;
-    const history = appendRecent(appendRecent(undefined, "silent", at(0)), "live", at(later));
-    expect(Object.keys(history)).toEqual(["silent", "live"]);
-    expect(history.silent).toEqual([]);
-    expect(history.live).toHaveLength(1);
+describe("liveAxis", () => {
+  const rows = (seconds: number) => [{ t: T0 }, { t: T0 + seconds * 1000 }];
+  const scale = (seconds: number) => {
+    const { position } = liveAxis(rows(seconds))!;
+    const end = T0 + seconds * 1000;
+    return position(end) - position(end - 1000); // width of the newest second
+  };
+
+  it("has no axis without rows", () => expect(liveAxis([])).toBeUndefined());
+
+  it("draws new readings at the same scale however long the session is", () => {
+    for (const seconds of [60, 171, 172, 600, 36_000]) expect(scale(seconds)).toBeCloseTo(scale(10), 6);
   });
 
-  it("keeps points inside the window", () => {
-    expect(appendRecent(appendRecent(undefined, "a", at(0)), "a", at(60)).a).toHaveLength(2);
+  it("fills from the left, then squeezes older readings into the left part", () => {
+    expect(liveAxis(rows(60))!.split).toBeUndefined();
+    expect(liveAxis(rows(60))!.position(T0)).toBe(0);
+    const { position, split } = liveAxis(rows(3600))!;
+    const end = T0 + 3600_000;
+    expect(split).toBe(PAST_SHARE);
+    expect(position(T0)).toBe(0);
+    expect(position(end - LIVE_WINDOW_MS)).toBeCloseTo(PAST_SHARE);
+    expect(position(end)).toBeCloseTo(1);
+  });
+
+  it("labels every tick with its time, inside the axis", () => {
+    const { ticks, timeAt, position } = liveAxis(rows(3600))!;
+    expect(ticks.length).toBeGreaterThanOrEqual(2);
+    for (const x of ticks) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(1);
+      expect(position(timeAt.get(x)!)).toBeCloseTo(x);
+    }
   });
 });
 

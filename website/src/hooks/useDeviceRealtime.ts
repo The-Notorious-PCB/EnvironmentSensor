@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { appendRecent, LiveEstimates, LiveO2Percent } from "shared-ui";
-import type { LatestByNode, SeriesByNode, SensorType } from "shared-ui";
+import { appendLive, emptyLiveState, LiveEstimates, LiveO2Percent } from "shared-ui";
+import type { LatestByNode, LiveState, SeriesByNode, SensorType } from "shared-ui";
 import { supabase } from "../lib/supabaseClient";
 import type { ReadingRow } from "../types";
 
@@ -13,6 +13,8 @@ export interface UseDeviceRealtime {
    * yet. False also covers "still connecting" and "dropped, retrying".
    */
   connected: boolean;
+  /** When the last reading arrived (Date.now()); null if none has. */
+  lastArrival: number | null;
 }
 
 /** Subscribes to new `readings` rows for one device via Supabase Realtime
@@ -27,13 +29,13 @@ export interface UseDeviceRealtime {
  * shared/device-registration.md.
  */
 export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealtime {
-  const [latest, setLatest] = useState<LatestByNode<ReadingRow>>({});
-  const [history, setHistory] = useState<Partial<Record<SensorType, SeriesByNode>>>({});
+  const [live, setLive] = useState<LiveState<ReadingRow>>(emptyLiveState);
+  const [lastArrival, setLastArrival] = useState<number | null>(null);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
-    setLatest({});
-    setHistory({});
+    setLive(emptyLiveState());
+    setLastArrival(null);
     setConnected(false);
 
     if (!deviceId) return;
@@ -56,14 +58,8 @@ export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealti
         (payload) => {
           const reading = o2Percent.convert(payload.new as ReadingRow);
           const point = estimates.point(reading);
-          setLatest((prev) => ({
-            ...prev,
-            [reading.sensor_type]: { ...prev[reading.sensor_type], [reading.node_id]: reading },
-          }));
-          setHistory((prev) => ({
-            ...prev,
-            [reading.sensor_type]: appendRecent(prev[reading.sensor_type], reading.node_id, point),
-          }));
+          setLive((prev) => appendLive(prev, reading, point));
+          setLastArrival(Date.now());
         },
       )
       .subscribe((status) => {
@@ -75,5 +71,5 @@ export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealti
     };
   }, [deviceId]);
 
-  return { latest, history, connected };
+  return { latest: live.latest, history: live.history, connected, lastArrival };
 }

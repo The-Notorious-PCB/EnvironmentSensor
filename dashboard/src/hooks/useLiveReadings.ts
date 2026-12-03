@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { appendRecent, LiveEstimates, LiveO2Percent } from "shared-ui";
-import type { LatestByNode, SeriesByNode } from "shared-ui";
+import { appendLive, emptyLiveState, LiveEstimates, LiveO2Percent } from "shared-ui";
+import type { LatestByNode, LiveState, SeriesByNode } from "shared-ui";
 import { liveWebSocketUrl } from "../lib/api";
 import type { LiveReading, SensorType } from "../types/reading";
 
@@ -10,17 +10,19 @@ export interface UseLiveReadings {
   latest: LatestByNode<LiveReading>;
   history: Partial<Record<SensorType, SeriesByNode>>;
   connected: boolean;
+  /** When the last reading arrived (Date.now()); null if none has. */
+  lastArrival: number | null;
 }
 
 /** Connects to the collector's /ws/live endpoint, keeping each node's most
- * recent reading per sensor type and a rolling history per (sensor_type, node_id)
- * for charting. Reconnects with a fixed delay on drop — mirrors the
+ * recent reading per sensor type and the session's history per (sensor_type,
+ * node_id) for charting. Reconnects with a fixed delay on drop — mirrors the
  * collector's own serial-reader reconnect philosophy: a dropped connection
  * is expected, not fatal.
  */
 export function useLiveReadings(): UseLiveReadings {
-  const [latest, setLatest] = useState<LatestByNode<LiveReading>>({});
-  const [history, setHistory] = useState<Partial<Record<SensorType, SeriesByNode>>>({});
+  const [live, setLive] = useState<LiveState<LiveReading>>(emptyLiveState);
+  const [lastArrival, setLastArrival] = useState<number | null>(null);
   const [connected, setConnected] = useState(false);
   const cancelledRef = useRef(false);
 
@@ -59,14 +61,8 @@ export function useLiveReadings(): UseLiveReadings {
         }
         const point = estimates.point(reading);
 
-        setLatest((prev) => ({
-          ...prev,
-          [reading.sensor_type]: { ...prev[reading.sensor_type], [reading.node_id]: reading },
-        }));
-        setHistory((prev) => ({
-          ...prev,
-          [reading.sensor_type]: appendRecent(prev[reading.sensor_type], reading.node_id, point),
-        }));
+        setLive((prev) => appendLive(prev, reading, point));
+        setLastArrival(Date.now());
       };
     }
 
@@ -79,5 +75,5 @@ export function useLiveReadings(): UseLiveReadings {
     };
   }, []);
 
-  return { latest, history, connected };
+  return { latest: live.latest, history: live.history, connected, lastArrival };
 }

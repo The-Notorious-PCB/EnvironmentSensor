@@ -40,7 +40,7 @@ export function SensorGauge({ sensorType, value, unit }: SensorGaugeProps) {
           barSize={14}
         >
           <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-          <RadialBar background dataKey="value" cornerRadius={8} />
+          <RadialBar background={{ fill: "var(--border, #eee)" }} dataKey="value" cornerRadius={8} />
         </RadialBarChart>
       </ResponsiveContainer>
       <div className="sensor-gauge-value" style={{ color }}>

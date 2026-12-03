@@ -1,43 +1,63 @@
 :root {
-  --bg: #f8fafc;
+  /* Purple and gold. The font is set here once; everything inherits it. */
+  --font: "Chakra Petch", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --bg: #f7f4ff;
   --surface: #ffffff;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --text-muted: #64748b;
-  --chart-grid: #e2e8f0;
-  --chart-axis: #64748b;
-  --accent: #2563eb;
-  --link: #1d4ed8;
-  --button: #2563eb; /* behind white button text */
+  --border: #ddd3f5;
+  --text: #1e1038;
+  --text-muted: #62517f;
+  --chart-grid: #e6dff7;
+  --chart-axis: #62517f;
+  --accent: #b98900; /* gold: focus rings, hover outlines */
+  --link: #6d28d9;
+  --button: #6d28d9; /* behind white button text */
+  --header-bg: #2e1065;
+  --header-text: #ffffff;
+  --header-muted: #d8c9f7;
+  --gold: #fbbf24; /* on the purple header and buttons */
+  --gold-ink: #2e1065; /* text on gold */
   --danger-text: #dc2626;
   --ok-text: #16a34a;
+  --inactive: #9a94a8;
+  /* Chart series (shared-ui ThresholdLineChart), checked for color-blind
+     separation and contrast on this surface. */
+  --series-1: #7c3aed;
+  --series-2: #b98900;
+  --series-3: #0f9d74;
+  --series-4: #eb6834;
+  --series-5: #2a78d6;
+  --series-6: #d9588b;
+  --series-7: #008300;
+  --series-8: #e34948;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f172a;
-    --surface: #1e293b;
-    --border: #334155;
-    --text: #f1f5f9;
+    --bg: #150a2b;
+    --surface: #221440;
+    --border: #41306b;
+    --text: #f5f0ff;
     /* Every text color here is bright on the dark background. */
-    --text-muted: #cbd5e1;
-    --chart-grid: #334155;
-    --chart-axis: #cbd5e1;
-    --accent: #60a5fa;
-    --link: #93c5fd;
-    --button: #2563eb;
+    --text-muted: #d0c4ea;
+    --chart-grid: #3a2a61;
+    --chart-axis: #d0c4ea;
+    --accent: #fbbf24;
+    --link: #fcd34d;
+    --button: #7c3aed;
+    --header-bg: #2a1259;
     --danger-text: #fca5a5;
     --ok-text: #4ade80;
+    --inactive: #85789f;
     /* Native controls (dropdowns, their option lists, scrollbars) in dark too. */
     color-scheme: dark;
-    /* Chart series, stepped for the dark surface (shared-ui ThresholdLineChart). */
-    --series-1: #3987e5;
-    --series-2: #d95926;
+    /* Chart series, stepped for the dark surface. */
+    --series-1: #9d7bf5;
+    --series-2: #c98500;
     --series-3: #199e70;
-    --series-4: #c98500;
-    --series-5: #d55181;
-    --series-6: #008300;
-    --series-7: #9085e9;
+    --series-4: #d95926;
+    --series-5: #3987e5;
+    --series-6: #d55181;
+    --series-7: #008300;
     --series-8: #e66767;
   }
 }
@@ -57,11 +77,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--font);
 }
 
 .app {
@@ -77,27 +93,38 @@ body {
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
+  padding: 10px 16px;
+  background: var(--header-bg);
+  border-bottom: 3px solid var(--gold);
+  border-radius: 10px;
 }
 
 .app-header h1 {
   font-size: 1.25rem;
   margin: 0;
+  color: var(--header-text);
+}
+
+/* Form controls don't inherit the page font on their own. */
+button,
+input,
+select {
+  font-family: inherit;
 }
 
 .tabs {
   display: flex;
   gap: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 4px;
+  background: rgba(255, 255, 255, 0.1);
   flex-wrap: wrap;
 }
 
 .tab {
   border: none;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--header-muted);
   padding: 6px 14px;
   border-radius: 6px;
   cursor: pointer;
@@ -107,7 +134,7 @@ body {
 }
 
 .tab:hover {
-  color: var(--text);
+  color: var(--gold);
 }
 
 .connection-status {
@@ -465,7 +492,7 @@ button.button:disabled {
 }
 
 .chart-modal::backdrop {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(21, 10, 43, 0.7);
 }
 
 .chart-modal-content {
@@ -499,4 +526,191 @@ button.button:disabled {
 .chart-modal-latest {
   font-weight: 400;
   color: var(--text-muted);
+}
+
+/* --- live view tabs and suit view (shared-ui ViewTabs, SuitView) --- */
+
+.view-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.view-tab {
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  padding: 8px 16px;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.view-tab:hover {
+  color: var(--text);
+}
+
+.view-tab-active {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+.suit-view {
+  --suit-line: #7c3aed;
+  --suit-fill: #efe9fd;
+  --suit-visor: #4c1d95;
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (prefers-color-scheme: dark) {
+  .suit-view {
+    --suit-line: #a78bfa;
+    --suit-fill: #32205c;
+    --suit-visor: #150a2b;
+  }
+}
+
+@media (max-width: 720px) {
+  .suit-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.suit-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.suit-drawing {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+}
+
+.suit-side {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.suit-visor {
+  fill: var(--suit-visor);
+  stroke: var(--gold);
+  stroke-width: 3;
+}
+
+.suit-seams {
+  fill: none;
+  stroke: var(--suit-line);
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+
+.suit-node {
+  outline: none;
+}
+
+.suit-node-active {
+  cursor: pointer;
+}
+
+.suit-node-dot {
+  stroke: #ffffff;
+  stroke-width: 2.5;
+}
+
+.suit-node-active:hover .suit-node-dot,
+.suit-node:focus-visible .suit-node-dot {
+  stroke: var(--gold);
+  stroke-width: 4;
+}
+
+.suit-node-ring {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 4;
+}
+
+.suit-node-mark {
+  fill: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.suit-legend,
+.suit-others {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.suit-legend-scale {
+  width: 80px;
+  height: 10px;
+  border-radius: 5px;
+}
+
+.suit-legend-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.suit-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.suit-other:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.suit-other[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.suit-detail h3 {
+  margin: 0 0 12px;
+}
+
+.suit-detail-id,
+.suit-reading {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.suit-hint {
+  margin: 0;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.suit-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
 }

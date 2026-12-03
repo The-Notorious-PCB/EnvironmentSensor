@@ -1,6 +1,17 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { SENSOR_TYPES, SensorPanel, THRESHOLDS, ThresholdLineChart, unitLabel, worstReading, type SensorType } from "shared-ui";
+import {
+  SENSOR_TYPES,
+  SensorPanel,
+  SuitView,
+  THRESHOLDS,
+  ThresholdLineChart,
+  unitLabel,
+  ViewTabs,
+  worstReading,
+  type LiveTab,
+  type SensorType,
+} from "shared-ui";
 import { ChartModal } from "../components/ChartModal";
 import { EstimateToggle } from "../components/EstimateToggle";
 import { ExpandablePanel } from "../components/ExpandablePanel";
@@ -11,7 +22,8 @@ import { useShowEstimates } from "../hooks/useShowEstimates";
 export function LiveViewPage() {
   const { deviceId } = useParams<{ deviceId: string }>();
   const { devices, loading: devicesLoading } = useDevices();
-  const { latest, history, connected } = useDeviceRealtime(deviceId);
+  const { latest, history, connected, lastArrival } = useDeviceRealtime(deviceId);
+  const [tab, setTab] = useState<LiveTab>("charts");
   const [showEstimates, setShowEstimates] = useShowEstimates();
   // Only the sensor type is kept, so the larger view keeps updating live.
   const [expanded, setExpanded] = useState<SensorType | null>(null);
@@ -58,22 +70,34 @@ export function LiveViewPage() {
         </div>
         <EstimateToggle checked={showEstimates} onChange={setShowEstimates} />
       </div>
-      <div className="sensor-grid">
-        {SENSOR_TYPES.map((sensorType) => (
-          <ExpandablePanel
-            key={sensorType}
-            label={THRESHOLDS[sensorType].label}
-            onExpand={() => setExpanded(sensorType)}
-          >
-            <SensorPanel
-              sensorType={sensorType}
-              latestByNode={latest[sensorType]}
-              seriesByNode={history[sensorType] ?? {}}
-              showEstimate={showEstimates}
-            />
-          </ExpandablePanel>
-        ))}
-      </div>
+      <ViewTabs value={tab} onChange={setTab} />
+      {tab === "suit" ? (
+        // Keyed by device, so a chosen node doesn't carry over to another suit.
+        <SuitView
+          key={deviceId}
+          latest={latest}
+          history={history}
+          lastArrival={lastArrival}
+          showEstimate={showEstimates}
+        />
+      ) : (
+        <div className="sensor-grid">
+          {SENSOR_TYPES.map((sensorType) => (
+            <ExpandablePanel
+              key={sensorType}
+              label={THRESHOLDS[sensorType].label}
+              onExpand={() => setExpanded(sensorType)}
+            >
+              <SensorPanel
+                sensorType={sensorType}
+                latestByNode={latest[sensorType]}
+                seriesByNode={history[sensorType] ?? {}}
+                showEstimate={showEstimates}
+              />
+            </ExpandablePanel>
+          ))}
+        </div>
+      )}
 
       {expanded && (
         <ChartModal
@@ -96,6 +120,7 @@ export function LiveViewPage() {
             sensorType={expanded}
             seriesByNode={history[expanded] ?? {}}
             height="100%"
+            live
             showEstimate={showEstimates}
           />
         </ChartModal>

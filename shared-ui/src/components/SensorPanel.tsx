@@ -15,7 +15,7 @@ export interface SensorPanelProps {
 }
 
 /** Live-view card for one sensor_type: gauge showing the node in the worst
- * state (see lib/worstReading.ts) plus a rolling chart of recent history across all
+ * state (see lib/worstReading.ts) plus a live chart of the session across all
  * nodes reporting this sensor. Used by both the laptop dashboard (fed from
  * the collector's WebSocket) and the website (fed from Supabase Realtime).
  */
@@ -44,6 +44,7 @@ export function SensorPanel({ sensorType, latestByNode, seriesByNode, showEstima
         sensorType={sensorType}
         seriesByNode={seriesByNode}
         height={180}
+        live
         showEstimate={showEstimate}
       />
     </div>

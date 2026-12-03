@@ -4,6 +4,7 @@ import {
   Line,
   LineChart,
   ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,16 +15,15 @@ import { THRESHOLDS } from "../config/thresholds";
 import { fitAxis } from "../lib/axisDomain";
 import type { SeriesByNode } from "../lib/groupReadings";
 import { seriesSlots } from "../lib/seriesColors";
-import { chartRows, timeAxis } from "../lib/timeAxis";
+import { chartRows, liveAxis, timeAxis } from "../lib/timeAxis";
 import { axisUnit, unitLabel } from "../lib/unitLabel";
 import type { SensorType } from "../types";
 
-// Categorical series colors, in a fixed order validated for colour-vision
-// deficiency (adjacent pairs) and >= 3:1 contrast on light and dark chart
-// surfaces (dataviz reference palette: blue, orange, aqua, yellow, magenta,
-// green, violet, red). These are the light-surface steps; an app can swap in
+// Categorical series colors, purple then gold, in a fixed order checked for
+// colour-vision deficiency (adjacent pairs) and >= 3:1 contrast on light and
+// dark chart surfaces. These are the light-surface steps; an app can swap in
 // its dark-surface steps by defining --series-1..8 (see shared-ui/README.md).
-const SERIES_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
+const SERIES_COLORS = ["#7c3aed", "#b98900", "#0f9d74", "#eb6834", "#2a78d6", "#d9588b", "#008300", "#e34948"];
 
 function seriesColor(slot: number): string {
   const i = slot % SERIES_COLORS.length;
@@ -42,10 +42,13 @@ export interface ThresholdLineChartProps {
   height?: number | `${number}%`;
   /** Draw the lag-compensated estimate lines, if the data has any. */
   showEstimate?: boolean;
+  /** Live view: new readings at a fixed scale on the right, older ones
+   * squeezed to the left (lib/timeAxis.ts, liveAxis). */
+  live?: boolean;
 }
 
 /** One chart per sensor_type — used by the laptop dashboard's live view
- * (rolling recent history) and playback view (full session timeline), and
+ * (the session so far) and playback view (full session timeline), and
  * by the website's live view (Realtime-fed) and history view (Supabase
  * REST-fed). Same component everywhere, different data source, so every
  * view stays visually consistent by construction. Each node_id reporting
@@ -53,7 +56,8 @@ export interface ThresholdLineChartProps {
  * are drawn as background shading rather than coloring the line itself,
  * since a single node can have multiple points at different statuses.
  *
- * The x-axis is true time, shared by all nodes (lib/timeAxis.ts); the y-axis
+ * The x-axis is true time, shared by all nodes (lib/timeAxis.ts), except that
+ * `live` squeezes older readings to the left; the y-axis
  * is labelled with the readings' unit.
  *
  * The y-axis fits the data (see lib/axisDomain.ts) rather than spanning the
@@ -73,6 +77,7 @@ export function ThresholdLineChart({
   seriesByNode,
   height = 200,
   showEstimate = true,
+  live = false,
 }: ThresholdLineChartProps) {
   const threshold = THRESHOLDS[sensorType];
   const nodeIds = Object.keys(seriesByNode);
@@ -95,8 +100,13 @@ export function ThresholdLineChart({
     [seriesByNode, threshold, showEstimate],
   );
 
-  const rows = useMemo(() => chartRows(seriesByNode), [seriesByNode]);
-  const time = useMemo(() => timeAxis(rows), [rows]);
+  const timeRows = useMemo(() => chartRows(seriesByNode), [seriesByNode]);
+  const time = useMemo(() => timeAxis(timeRows), [timeRows]);
+  const liveTime = useMemo(() => (live ? liveAxis(timeRows) : undefined), [live, timeRows]);
+  const rows = useMemo(
+    () => (liveTime ? timeRows.map((row) => ({ ...row, x: liveTime.position(row.t) })) : timeRows),
+    [timeRows, liveTime],
+  );
   const yUnit = useMemo(() => axisUnit(seriesByNode, threshold.unit), [seriesByNode, threshold]);
   const slots = seriesSlots(nodeIds.length);
 
@@ -112,17 +122,21 @@ export function ThresholdLineChart({
     ] as [number, number, string, number][]
   ).filter(([from, to]) => to > from); // O2 has no yellow band on its low side
 
+  // A long legend would otherwise eat the plot: about three names fit a row.
+  const legendItems = nodeIds.length + estimatedNodeIds.length;
+  const extraRows = Math.max(0, Math.ceil(legendItems / 3) - 1);
+
   return (
-    <ResponsiveContainer width="100%" height={height}>
+    <ResponsiveContainer width="100%" height={typeof height === "number" ? height + extraRows * 20 : height}>
       <LineChart data={rows} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
         <XAxis
-          dataKey="t"
+          dataKey={liveTime ? "x" : "t"}
           type="number"
-          scale="time"
-          domain={time?.domain}
-          ticks={time?.ticks}
-          tickFormatter={formatTime}
+          scale={liveTime ? "linear" : "time"}
+          domain={liveTime ? [0, 1] : time?.domain}
+          ticks={liveTime ? liveTime.ticks : time?.ticks}
+          tickFormatter={liveTime ? (x: number) => formatTime(liveTime.timeAt.get(x) ?? NaN) : formatTime}
           stroke="var(--chart-axis)"
           tick={{ fontSize: 11 }}
           height={42}
@@ -145,10 +159,15 @@ export function ThresholdLineChart({
           }}
         />
         <Tooltip
-          labelFormatter={formatTime}
-          // The tooltip box is always white, but its label inherits the page's
-          // text color, which is near-white on the dark theme.
-          labelStyle={{ color: "#000" }}
+          labelFormatter={(label: number, items: { payload?: { t?: number } }[]) =>
+            formatTime(items?.[0]?.payload?.t ?? label)
+          }
+          contentStyle={{
+            background: "var(--surface, #fff)",
+            border: "1px solid var(--border, #ccc)",
+            borderRadius: 8,
+            color: "var(--text, #000)",
+          }}
           formatter={(value: number, name: string, item) => [
             `${Number(value.toFixed(2))} ${unitLabel(item.payload?.[`u${String(item.dataKey).slice(1)}`] ?? threshold.unit)}`,
             name,
@@ -165,6 +184,18 @@ export function ThresholdLineChart({
               fillOpacity={opacity}
             />
           ))}
+        {liveTime?.split !== undefined && (
+          <ReferenceArea
+            x1={0}
+            x2={liveTime.split}
+            fill="var(--series-1, #7c3aed)"
+            fillOpacity={0.1}
+            label={{ value: "Earlier", position: "insideTopLeft", fontSize: 11, fill: "var(--chart-axis)" }}
+          />
+        )}
+        {liveTime?.split !== undefined && (
+          <ReferenceLine x={liveTime.split} stroke="var(--series-2, #b98900)" strokeDasharray="3 3" />
+        )}
         {nodeIds.map((nodeId, i) => (
           <Line
             key={nodeId}

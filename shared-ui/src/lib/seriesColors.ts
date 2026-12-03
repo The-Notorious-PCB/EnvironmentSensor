@@ -4,7 +4,7 @@
 const ORDER = [0, 2, 4, 6, 1, 3, 5, 7];
 
 /** Color slot of each node's reading and estimate. With one node (the usual
- * bench case) the reading is blue and the estimate orange. An estimate whose
+ * bench case) the reading is purple and the estimate gold. An estimate whose
  * own slot has gone to another node shares its node's color (it is dashed). */
 export function seriesSlots(nodeCount: number): { real: number[]; estimate: number[] } {
   const real = Array.from({ length: nodeCount }, (_, i) => ORDER[i % ORDER.length]);

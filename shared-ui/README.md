@@ -23,8 +23,11 @@ src/
     o2Percent.ts           O2 in kPa -> percent, using the node's own pressure
     groupReadings.ts       flat readings -> sensor_type -> node_id series
     axisDomain.ts          y-axis fitted to the data
-    timeAxis.ts            x-axis: all nodes' points on one true time axis
-    recentHistory.ts       what a live chart keeps (the last 2 minutes)
+    timeAxis.ts            x-axis: all nodes' points on one time axis; live
+                           charts squeeze older readings to the left
+    liveState.ts           what a live view keeps: newest readings, plus the
+                           session's history (older points thinned out)
+    suitNodes.ts           where each node sits on the suit, and its state
     unitLabel.ts           how units are written on screen (degC -> °C)
     seriesColors.ts        which color slot each node's lines take
     lagEstimate.ts         lag-compensated estimates: LiveEstimates for
@@ -34,7 +37,9 @@ src/
   components/
     ThresholdLineChart.tsx  line chart with threshold bands
     SensorGauge.tsx          current-value gauge, colored by threshold
-    SensorPanel.tsx           gauge + rolling chart, for a live view
+    SensorPanel.tsx           gauge + live chart, for a live view
+    SuitView.tsx              suit drawing with a clickable circle per node
+    ViewTabs.tsx              "Charts" / "View suit" switch of a live view
 ```
 
 Everything here is presentation/pure-logic only — no networking, no
@@ -54,10 +59,12 @@ define, in its own global CSS:
 - Optionally `--series-1` … `--series-8`, the line colors. Unset, they fall
   back to the light-surface steps in `ThresholdLineChart.tsx`; both apps
   set the dark-surface steps in their dark-theme block. Up to eight nodes get
-  a color each (`seriesColors.ts`; one node: blue reading, orange estimate).
+  a color each (`seriesColors.ts`; one node: purple reading, gold estimate).
 - Classes `.sensor-panel`, `.sensor-panel-empty`, `.sensor-panel-node`,
   `.sensor-panel-silent`, `.sensor-gauge`,
   `.sensor-gauge-value`, `.sensor-gauge-unit`, `.sensor-gauge-status`.
+- For the suit view: the `.view-tab*` and `.suit-*` classes, and `--inactive`
+  (the grey of a node that isn't reporting).
 
 See `dashboard/src/index.css` or `website/src/index.css` for a working
 example of all of these.

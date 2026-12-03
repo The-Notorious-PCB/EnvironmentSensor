@@ -11,7 +11,10 @@ export { worstReading, SILENT_AFTER_MS } from "./lib/worstReading";
 export type { LatestByNode, Worst } from "./lib/worstReading";
 export { LiveO2Percent, withO2Percent } from "./lib/o2Percent";
 
-export { appendRecent, LIVE_WINDOW_MS } from "./lib/recentHistory";
+export { appendLive, emptyLiveState, LIVE_WINDOW_MS } from "./lib/liveState";
+export type { LiveState } from "./lib/liveState";
+export { nodeStates, severityColor, SUIT_SPOTS } from "./lib/suitNodes";
+export type { NodeState, SuitSpot } from "./lib/suitNodes";
 export { unitLabel } from "./lib/unitLabel";
 export { fitAxis } from "./lib/axisDomain";
 export { LagEstimator, LiveEstimates, lagParamsFor, withEstimates } from "./lib/lagEstimate";
@@ -28,3 +31,9 @@ export type { SensorGaugeProps } from "./components/SensorGauge";
 
 export { SensorPanel } from "./components/SensorPanel";
 export type { SensorPanelProps } from "./components/SensorPanel";
+
+export { SuitView } from "./components/SuitView";
+export type { SuitViewProps } from "./components/SuitView";
+
+export { ViewTabs } from "./components/ViewTabs";
+export type { LiveTab, ViewTabsProps } from "./components/ViewTabs";
