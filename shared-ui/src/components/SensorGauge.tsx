@@ -12,6 +12,8 @@ export interface SensorGaugeProps {
   sensorType: SensorType;
   value: number;
   unit: string;
+  /** The reading is out of date: shown grey, without a verdict. */
+  stale?: boolean;
 }
 
 /** Current-value-at-a-glance indicator for a live view: a half-circle
@@ -21,10 +23,10 @@ export interface SensorGaugeProps {
  * Consuming apps must define the `.sensor-gauge*` CSS classes (see
  * shared-ui/README.md).
  */
-export function SensorGauge({ sensorType, value, unit }: SensorGaugeProps) {
+export function SensorGauge({ sensorType, value, unit, stale = false }: SensorGaugeProps) {
   const threshold = THRESHOLDS[sensorType];
   const status = getStatus(sensorType, value, unit);
-  const color = STATUS_COLOR[status];
+  const color = stale ? "var(--inactive, #9a94a8)" : STATUS_COLOR[status];
   const pct = clamp(((value - threshold.min) / (threshold.max - threshold.min)) * 100, 0, 100);
   const data = [{ value: pct, fill: color }];
 
@@ -47,7 +49,7 @@ export function SensorGauge({ sensorType, value, unit }: SensorGaugeProps) {
         {value.toFixed(1)} <span className="sensor-gauge-unit">{unitLabel(unit)}</span>
       </div>
       <div className="sensor-gauge-status" style={{ color }}>
-        {status === "unknown" ? "NO LIMIT FOR THIS UNIT" : status.toUpperCase()}
+        {stale ? "NO CURRENT DATA" : status === "unknown" ? "NO LIMIT FOR THIS UNIT" : status.toUpperCase()}
       </div>
     </div>
   );

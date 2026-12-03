@@ -11,9 +11,11 @@ export { worstReading, SILENT_AFTER_MS } from "./lib/worstReading";
 export type { LatestByNode, Worst } from "./lib/worstReading";
 export { LiveO2Percent, withO2Percent } from "./lib/o2Percent";
 
-export { appendLive, emptyLiveState, LIVE_WINDOW_MS } from "./lib/liveState";
+export { emptyLiveState, LIVE_WINDOW_MS } from "./lib/liveState";
 export type { LiveState } from "./lib/liveState";
-export { nodeStates, severityColor, SUIT_SPOTS } from "./lib/suitNodes";
+export { LiveFeed } from "./lib/liveFeed";
+export { isFresh, newestTime, useStreaming } from "./lib/freshness";
+export { nodeLabel, nodeStates, severityColor, SUIT_SPOTS } from "./lib/suitNodes";
 export type { NodeState, SuitSpot } from "./lib/suitNodes";
 export { unitLabel } from "./lib/unitLabel";
 export { fitAxis } from "./lib/axisDomain";
@@ -37,3 +39,15 @@ export type { SuitViewProps } from "./components/SuitView";
 
 export { ViewTabs } from "./components/ViewTabs";
 export type { LiveTab, ViewTabsProps } from "./components/ViewTabs";
+
+export { SuitReplay } from "./components/SuitReplay";
+export type { SuitReplayProps } from "./components/SuitReplay";
+
+export { DangerAlert } from "./components/DangerAlert";
+export type { DangerAlertProps } from "./components/DangerAlert";
+
+export { ChartModal } from "./components/ChartModal";
+export type { ChartModalProps } from "./components/ChartModal";
+
+export { ExpandablePanel } from "./components/ExpandablePanel";
+export type { ExpandablePanelProps } from "./components/ExpandablePanel";

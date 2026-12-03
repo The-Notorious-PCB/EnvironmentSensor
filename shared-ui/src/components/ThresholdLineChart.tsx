@@ -45,6 +45,8 @@ export interface ThresholdLineChartProps {
   /** Live view: new readings at a fixed scale on the right, older ones
    * squeezed to the left (lib/timeAxis.ts, liveAxis). */
   live?: boolean;
+  /** Draws a vertical line at this time (ms): the moment being replayed. */
+  markerTime?: number;
 }
 
 /** One chart per sensor_type — used by the laptop dashboard's live view
@@ -78,6 +80,7 @@ export function ThresholdLineChart({
   height = 200,
   showEstimate = true,
   live = false,
+  markerTime,
 }: ThresholdLineChartProps) {
   const threshold = THRESHOLDS[sensorType];
   const nodeIds = Object.keys(seriesByNode);
@@ -195,6 +198,9 @@ export function ThresholdLineChart({
         )}
         {liveTime?.split !== undefined && (
           <ReferenceLine x={liveTime.split} stroke="var(--series-2, #b98900)" strokeDasharray="3 3" />
+        )}
+        {markerTime !== undefined && !live && (
+          <ReferenceLine x={markerTime} stroke="var(--accent, #b98900)" strokeWidth={2} ifOverflow="hidden" />
         )}
         {nodeIds.map((nodeId, i) => (
           <Line

@@ -1,20 +1,21 @@
 export type LiveTab = "charts" | "suit";
 
-const TABS: [LiveTab, string][] = [
-  ["charts", "Charts"],
-  ["suit", "View suit"],
-];
-
 export interface ViewTabsProps {
   value: LiveTab;
   onChange: (tab: LiveTab) => void;
+  /** Name of the suit tab; "Replay suit" for a recorded session. */
+  suitLabel?: string;
 }
 
 /** Switches a live view between its charts and the suit drawing. */
-export function ViewTabs({ value, onChange }: ViewTabsProps) {
+export function ViewTabs({ value, onChange, suitLabel = "View suit" }: ViewTabsProps) {
+  const tabs: [LiveTab, string][] = [
+    ["charts", "Charts"],
+    ["suit", suitLabel],
+  ];
   return (
-    <div className="view-tabs" role="group" aria-label="Live view">
-      {TABS.map(([tab, label]) => (
+    <div className="view-tabs" role="group" aria-label="View">
+      {tabs.map(([tab, label]) => (
         <button
           key={tab}
           type="button"

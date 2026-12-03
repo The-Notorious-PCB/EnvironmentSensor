@@ -1,20 +1,24 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  ChartModal,
+  DangerAlert,
+  ExpandablePanel,
+  isFresh,
+  newestTime,
   SENSOR_TYPES,
   SensorPanel,
   SuitView,
   THRESHOLDS,
   ThresholdLineChart,
   unitLabel,
+  useStreaming,
   ViewTabs,
   worstReading,
   type LiveTab,
   type SensorType,
 } from "shared-ui";
-import { ChartModal } from "../components/ChartModal";
 import { EstimateToggle } from "../components/EstimateToggle";
-import { ExpandablePanel } from "../components/ExpandablePanel";
 import { useDeviceRealtime } from "../hooks/useDeviceRealtime";
 import { useDevices } from "../hooks/useDevices";
 import { useShowEstimates } from "../hooks/useShowEstimates";
@@ -24,6 +28,7 @@ export function LiveViewPage() {
   const { devices, loading: devicesLoading } = useDevices();
   const { latest, history, connected, lastArrival } = useDeviceRealtime(deviceId);
   const [tab, setTab] = useState<LiveTab>("charts");
+  const streaming = useStreaming(lastArrival);
   const [showEstimates, setShowEstimates] = useShowEstimates();
   // Only the sensor type is kept, so the larger view keeps updating live.
   const [expanded, setExpanded] = useState<SensorType | null>(null);
@@ -51,6 +56,7 @@ export function LiveViewPage() {
     );
   }
 
+  const newest = newestTime(latest);
   const expandedWorst = expanded ? worstReading(latest[expanded]) : undefined;
   const device = devices.find((d) => d.id === deviceId);
 
@@ -70,6 +76,7 @@ export function LiveViewPage() {
         </div>
         <EstimateToggle checked={showEstimates} onChange={setShowEstimates} />
       </div>
+      <DangerAlert key={`alert-${deviceId}`} latest={latest} lastArrival={lastArrival} />
       <ViewTabs value={tab} onChange={setTab} />
       {tab === "suit" ? (
         // Keyed by device, so a chosen node doesn't carry over to another suit.
@@ -77,8 +84,9 @@ export function LiveViewPage() {
           key={deviceId}
           latest={latest}
           history={history}
-          lastArrival={lastArrival}
+          streaming={streaming}
           showEstimate={showEstimates}
+          controls={<EstimateToggle checked={showEstimates} onChange={setShowEstimates} />}
         />
       ) : (
         <div className="sensor-grid">
@@ -92,6 +100,8 @@ export function LiveViewPage() {
                 sensorType={sensorType}
                 latestByNode={latest[sensorType]}
                 seriesByNode={history[sensorType] ?? {}}
+                streaming={streaming}
+                newest={newest}
                 showEstimate={showEstimates}
               />
             </ExpandablePanel>
@@ -108,6 +118,7 @@ export function LiveViewPage() {
                 <span className="chart-modal-latest">
                   {" "}
                   {Number(expandedWorst.reading.value.toFixed(2))} {unitLabel(expandedWorst.reading.unit)}
+                  {(!streaming || !isFresh(expandedWorst.reading, newest)) && " (no current data)"}
                   {expandedWorst.nodeCount > 1 && ` (${expandedWorst.reading.node_id})`}
                 </span>
               )}

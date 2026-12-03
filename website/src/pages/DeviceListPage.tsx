@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useDevices } from "../hooks/useDevices";
-import { formatLastSeen } from "../lib/format";
+import { formatLastSeen, isSending } from "../lib/format";
 import type { SensorArrayRow } from "../types";
 
 export function DeviceListPage() {
@@ -62,29 +62,34 @@ export function DeviceListPage() {
             </tr>
           </thead>
           <tbody>
-            {devices.map((device) => (
-              <tr key={device.id}>
-                <td>{device.name}</td>
-                <td>
-                  <span className={`status-badge status-${device.status}`}>{device.status}</span>
-                </td>
-                <td>{formatLastSeen(device.last_seen_at)}</td>
-                <td className="device-actions">
-                  <Link to={`/live/${device.id}`}>Live</Link>
-                  {" · "}
-                  <Link to={`/history/${device.id}`}>History</Link>
-                  {" · "}
-                  <button
-                    type="button"
-                    className="link-button link-button-danger"
-                    onClick={() => handleRemove(device)}
-                    disabled={removingId !== null}
-                  >
-                    {removingId === device.id ? "Removing…" : "Remove"}
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {devices.map((device) => {
+              const sending = device.status === "active" && isSending(device.last_seen_at);
+              return (
+                <tr key={device.id}>
+                  <td>{device.name}</td>
+                  <td>
+                    <span className={`status-badge status-${sending ? "active" : "inactive"}`}>
+                      {sending ? "active" : "inactive"}
+                    </span>
+                  </td>
+                  <td>{formatLastSeen(device.last_seen_at)}</td>
+                  <td className="device-actions">
+                    <Link to={`/live/${device.id}`}>Live</Link>
+                    {" · "}
+                    <Link to={`/history/${device.id}`}>History</Link>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="link-button link-button-danger"
+                      onClick={() => handleRemove(device)}
+                      disabled={removingId !== null}
+                    >
+                      {removingId === device.id ? "Removing…" : "Remove"}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

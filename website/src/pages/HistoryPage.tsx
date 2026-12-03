@@ -1,17 +1,20 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  ChartModal,
+  ExpandablePanel,
   groupBySensorAndNode,
   SENSOR_TYPES,
+  SuitReplay,
   THRESHOLDS,
   ThresholdLineChart,
+  ViewTabs,
   withEstimates,
   withO2Percent,
+  type LiveTab,
   type SensorType,
 } from "shared-ui";
-import { ChartModal } from "../components/ChartModal";
 import { EstimateToggle } from "../components/EstimateToggle";
-import { ExpandablePanel } from "../components/ExpandablePanel";
 import { useDevices } from "../hooks/useDevices";
 import { useDeviceSessions } from "../hooks/useDeviceSessions";
 import { useSessionReadings } from "../hooks/useSessionReadings";
@@ -36,6 +39,7 @@ export function HistoryPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
   const [showEstimates, setShowEstimates] = useShowEstimates();
+  const [tab, setTab] = useState<LiveTab>("charts");
   const [expanded, setExpanded] = useState<SensorType | null>(null);
   const { readings, loading: readingsLoading, error: readingsError } = useSessionReadings(
     selectedSessionId,
@@ -174,25 +178,35 @@ export function HistoryPage() {
           <div className="chart-options">
             <EstimateToggle checked={showEstimates} onChange={setShowEstimates} />
           </div>
-          <div className="sensor-grid">
-            {sensorsWithData.map((sensorType) => (
-              <ExpandablePanel
-                key={sensorType}
-                label={THRESHOLDS[sensorType].label}
-                onExpand={() => setExpanded(sensorType)}
-              >
-                <div className="sensor-panel">
-                  <h3>{THRESHOLDS[sensorType].label}</h3>
-                  <ThresholdLineChart
-                    sensorType={sensorType}
-                    seriesByNode={grouped[sensorType]!}
-                    height={220}
-                    showEstimate={showEstimates}
-                  />
-                </div>
-              </ExpandablePanel>
-            ))}
-          </div>
+          <ViewTabs value={tab} onChange={setTab} suitLabel="Replay suit" />
+          {tab === "suit" ? (
+            <SuitReplay
+              key={readings[0].session_id}
+              grouped={grouped}
+              showEstimate={showEstimates}
+              controls={<EstimateToggle checked={showEstimates} onChange={setShowEstimates} />}
+            />
+          ) : (
+            <div className="sensor-grid">
+              {sensorsWithData.map((sensorType) => (
+                <ExpandablePanel
+                  key={sensorType}
+                  label={THRESHOLDS[sensorType].label}
+                  onExpand={() => setExpanded(sensorType)}
+                >
+                  <div className="sensor-panel">
+                    <h3>{THRESHOLDS[sensorType].label}</h3>
+                    <ThresholdLineChart
+                      sensorType={sensorType}
+                      seriesByNode={grouped[sensorType]!}
+                      height={220}
+                      showEstimate={showEstimates}
+                    />
+                  </div>
+                </ExpandablePanel>
+              ))}
+            </div>
+          )}
         </>
       )}
 

@@ -33,7 +33,11 @@ describe("severity", () => {
     ["co2", 6000, "ppm", 1, 1],
     ["o2", 20.9, "%", 0, 0.1],
     ["o2", 19, "%", 1, 1],
-    ["temperature", 10, "degC", 0.5, 0.85],
+    ["temperature", 16, "degC", 0.5, 0.85],
+    ["temperature", 10, "degC", 1, 1],
+    ["humidity", 85, "%RH", 0.5, 0.85],
+    ["humidity", 11, "%RH", 0.5, 0.85],
+    ["humidity", 4, "%RH", 1, 1],
   ] as [SensorType, number, string, number, number][])("%s %d %s is in range", (type, value, unit, low, high) => {
     const s = severity(reading(type, value, unit))!;
     expect(s).toBeGreaterThanOrEqual(low);

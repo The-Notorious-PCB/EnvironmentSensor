@@ -27,6 +27,9 @@ src/
                            charts squeeze older readings to the left
     liveState.ts           what a live view keeps: newest readings, plus the
                            session's history (older points thinned out)
+    liveFeed.ts            a live stream plus the session's earlier readings
+    freshness.ts           which readings are current, and which are in danger
+    replay.ts              what a recorded session showed at a given moment
     suitNodes.ts           where each node sits on the suit, and its state
     unitLabel.ts           how units are written on screen (degC -> °C)
     seriesColors.ts        which color slot each node's lines take
@@ -39,7 +42,11 @@ src/
     SensorGauge.tsx          current-value gauge, colored by threshold
     SensorPanel.tsx           gauge + live chart, for a live view
     SuitView.tsx              suit drawing with a clickable circle per node
-    ViewTabs.tsx              "Charts" / "View suit" switch of a live view
+    SuitReplay.tsx            suit view of a recorded session, with a time slider
+    DangerAlert.tsx           banner and optional beep for readings in the red
+    ChartModal.tsx            one chart, large (a <dialog>)
+    ExpandablePanel.tsx       makes a panel clickable to open its larger view
+    ViewTabs.tsx              "Charts" / "View suit" switch
 ```
 
 Everything here is presentation/pure-logic only — no networking, no
@@ -63,7 +70,9 @@ define, in its own global CSS:
 - Classes `.sensor-panel`, `.sensor-panel-empty`, `.sensor-panel-node`,
   `.sensor-panel-silent`, `.sensor-gauge`,
   `.sensor-gauge-value`, `.sensor-gauge-unit`, `.sensor-gauge-status`.
-- For the suit view: the `.view-tab*` and `.suit-*` classes, and `--inactive`
+- For the suit view, replay, alert and larger charts: the `.view-tab*`,
+  `.suit-*`, `.replay-*`, `.danger-*`, `.chart-modal*`, `.expandable-panel` and
+  `.button` classes, and `--inactive`
   (the grey of a node that isn't reporting).
 
 See `dashboard/src/index.css` or `website/src/index.css` for a working

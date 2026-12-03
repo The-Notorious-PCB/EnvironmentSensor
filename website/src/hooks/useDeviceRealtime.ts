@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { appendLive, emptyLiveState, LiveEstimates, LiveO2Percent } from "shared-ui";
+import { emptyLiveState, LiveFeed } from "shared-ui";
 import type { LatestByNode, LiveState, SeriesByNode, SensorType } from "shared-ui";
+import { fetchRecentReadings } from "../lib/recentReadings";
 import { supabase } from "../lib/supabaseClient";
 import type { ReadingRow } from "../types";
 
@@ -40,10 +41,8 @@ export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealti
 
     if (!deviceId) return;
 
-    // Estimator state lives for the whole subscription, not the short
-    // chart buffer: the slow temperature model needs minutes of history.
-    const estimates = new LiveEstimates();
-    const o2Percent = new LiveO2Percent();
+    // Also fills in what the session recorded before this page was opened.
+    const feed = new LiveFeed<ReadingRow>((sessionId) => fetchRecentReadings(deviceId, sessionId), setLive);
 
     const channel = supabase
       .channel(`readings-device-${deviceId}`)
@@ -56,17 +55,17 @@ export function useDeviceRealtime(deviceId: string | undefined): UseDeviceRealti
           filter: `device_id=eq.${deviceId}`,
         },
         (payload) => {
-          const reading = o2Percent.convert(payload.new as ReadingRow);
-          const point = estimates.point(reading);
-          setLive((prev) => appendLive(prev, reading, point));
+          feed.push(payload.new as ReadingRow);
           setLastArrival(Date.now());
         },
       )
       .subscribe((status) => {
         setConnected(status === "SUBSCRIBED");
+        if (status === "SUBSCRIBED") feed.reload(); // after a drop: whatever was missed
       });
 
     return () => {
+      feed.dispose();
       supabase.removeChannel(channel);
     };
   }, [deviceId]);

@@ -1,7 +1,8 @@
 import { THRESHOLDS } from "../config/thresholds";
 import type { MinimalReading, SensorType } from "../types";
 import { getStatus, STATUS_COLOR, type ThresholdStatus } from "./thresholdStatus";
-import { SILENT_AFTER_MS, type LatestByNode } from "./worstReading";
+import { isFresh as isFreshAt, newestTime } from "./freshness";
+import type { LatestByNode } from "./worstReading";
 
 export interface SuitSpot {
   nodeId: string;
@@ -28,6 +29,11 @@ export const SUIT_SPOTS: SuitSpot[] = [
   { nodeId: "l-leg-01", label: "Left leg 1", x: 178, y: 338 },
   { nodeId: "l-leg-02", label: "Left leg 2", x: 184, y: 445 },
 ];
+
+/** "Left arm 1" for "l-arm-01"; a node that isn't on the suit keeps its id. */
+export function nodeLabel(nodeId: string): string {
+  return SUIT_SPOTS.find((spot) => spot.nodeId === nodeId)?.label ?? nodeId;
+}
 
 export interface NodeState {
   nodeId: string;
@@ -76,20 +82,23 @@ export function severityColor(s: number): string {
 const RANK: Record<ThresholdStatus, number> = { ok: 0, unknown: 1, warn: 2, danger: 3 };
 
 /** Every node seen so far. `streaming` is false when nothing at all is
- * arriving any more; then no node counts as active. */
-export function nodeStates(latest: LatestByNode, streaming: boolean): Record<string, NodeState> {
+ * arriving any more; then no node counts as active. Readings are current if
+ * close to `at`: the replayed moment, or by default the newest reading. */
+export function nodeStates(
+  latest: LatestByNode,
+  streaming: boolean,
+  at: number = newestTime(latest),
+): Record<string, NodeState> {
   const byNode: Record<string, MinimalReading[]> = {};
-  let newest = -Infinity;
   for (const nodes of Object.values(latest)) {
     for (const reading of Object.values(nodes ?? {})) {
       (byNode[reading.node_id] ??= []).push(reading);
-      newest = Math.max(newest, Date.parse(reading.timestamp));
     }
   }
 
   const out: Record<string, NodeState> = {};
   for (const [nodeId, readings] of Object.entries(byNode)) {
-    const isFresh = (r: MinimalReading) => newest - Date.parse(r.timestamp) <= SILENT_AFTER_MS;
+    const isFresh = (r: MinimalReading) => isFreshAt(r, at);
     const fresh = readings.filter(isFresh);
     const active = streaming && fresh.length > 0;
     const severities = fresh.map(severity).filter((s): s is number => s !== undefined);

@@ -57,16 +57,47 @@ export function appendLive<T extends MinimalReading>(
   };
 }
 
+/** The state after all of `entries` (one session's readings, in time order,
+ * with their chart points). Same result as appending them one by one, apart
+ * from how old points are thinned, but fast enough for a whole session. */
+export function buildLive<T extends MinimalReading>(entries: { reading: T; point: SeriesPoint }[]): LiveState<T> {
+  const state = emptyLiveState<T>();
+  for (const { reading, point } of entries) {
+    const t = Date.parse(reading.timestamp);
+    if (Number.isNaN(t)) continue;
+    const { sensor_type: type, node_id: node } = reading;
+    state.sessionId = reading.session_id;
+    state.newest = Math.max(state.newest, t);
+    (state.latest[type] ??= {})[node] = reading;
+    ((state.history[type] ??= {})[node] ??= []).push(point);
+  }
+  const cutoff = state.newest - LIVE_WINDOW_MS;
+  for (const nodes of Object.values(state.history)) {
+    for (const [node, series] of Object.entries(nodes)) nodes[node] = thinPast(series, cutoff);
+  }
+  return state;
+}
+
+/** A series with few enough points to redraw often (suit replay). */
+export function thinTo(series: SeriesPoint[], max: number): SeriesPoint[] {
+  let out = series;
+  while (out.length > max) out = thin(out);
+  return out;
+}
+
 function addPoint(series: SeriesPoint[], point: SeriesPoint, t: number, cutoff: number): SeriesPoint[] {
   const time = (p: SeriesPoint) => Date.parse(p.timestamp);
   let at = series.length;
   while (at > 0 && time(series[at - 1]) > t) at--; // a late arrival goes where it belongs
-  const all = [...series.slice(0, at), point, ...series.slice(at)];
+  return thinPast([...series.slice(0, at), point, ...series.slice(at)], cutoff);
+}
 
+function thinPast(all: SeriesPoint[], cutoff: number): SeriesPoint[] {
+  const time = (p: SeriesPoint) => Date.parse(p.timestamp);
   let split = all.length;
   while (split > 0 && all.length - split < MAX_RECENT && time(all[split - 1]) >= cutoff) split--;
   if (split <= MAX_PAST) return all;
-  return [...thin(all.slice(0, split)), ...all.slice(split)];
+  return [...thinTo(all.slice(0, split), MAX_PAST), ...all.slice(split)];
 }
 
 /** Halves a series, keeping the lowest and highest of every four points, so

@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import type { SensorArrayRow } from "../types";
+
+// Keeps "last seen" and the active badge current while the page is open.
+const REFRESH_MS = 30_000;
 
 export interface UseDevices {
   devices: SensorArrayRow[];
@@ -20,25 +23,35 @@ export function useDevices(): UseDevices {
   const [devices, setDevices] = useState<SensorArrayRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A refresh that was already under way would bring a removed device back.
+  const removed = useRef(new Set<string>());
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    let loaded = false;
 
-    supabase
-      .from("sensor_arrays")
-      .select("id, name, suit_config, status, last_seen_at, created_at")
-      .order("created_at", { ascending: false })
-      .then(({ data, error: fetchError }) => {
-        if (cancelled) return;
-        if (fetchError) setError(fetchError.message);
-        else setDevices(data ?? []);
-        setLoading(false);
-      });
+    async function load() {
+      const { data, error: fetchError } = await supabase
+        .from("sensor_arrays")
+        .select("id, name, suit_config, status, last_seen_at, created_at")
+        .order("created_at", { ascending: false });
+      if (cancelled) return;
+      if (fetchError) {
+        // A failed refresh keeps the list already on screen.
+        if (!loaded) setError(fetchError.message);
+      } else {
+        loaded = true;
+        setError(null);
+        setDevices((data ?? []).filter((device) => !removed.current.has(device.id)));
+      }
+      setLoading(false);
+    }
 
+    void load();
+    const timer = setInterval(() => void load(), REFRESH_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
   }, []);
 
@@ -47,6 +60,7 @@ export function useDevices(): UseDevices {
     // the device list confirms first.
     const { data, error: rpcError } = await supabase.rpc("delete_device", { p_device_id: deviceId });
     if (rpcError) throw new Error(rpcError.message);
+    removed.current.add(deviceId);
     setDevices((current) => current.filter((device) => device.id !== deviceId));
     return (data as number | null) ?? 0;
   }, []);

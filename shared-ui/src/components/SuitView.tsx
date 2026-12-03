@@ -1,20 +1,25 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SENSOR_TYPES, THRESHOLDS } from "../config/thresholds";
-import type { SeriesByNode } from "../lib/groupReadings";
-import { nodeStates, severityColor, SUIT_SPOTS, type NodeState } from "../lib/suitNodes";
+import type { SeriesByNode, SeriesPoint } from "../lib/groupReadings";
+import { nodeLabel, nodeStates, severityColor, SUIT_SPOTS, type NodeState } from "../lib/suitNodes";
 import { getStatus } from "../lib/thresholdStatus";
 import { unitLabel } from "../lib/unitLabel";
-import { SILENT_AFTER_MS, type LatestByNode } from "../lib/worstReading";
+import type { LatestByNode } from "../lib/worstReading";
 import type { SensorType } from "../types";
+import { ChartModal } from "./ChartModal";
+import { ExpandablePanel } from "./ExpandablePanel";
 import { ThresholdLineChart } from "./ThresholdLineChart";
 
 export interface SuitViewProps {
   latest: LatestByNode;
   history: Partial<Record<SensorType, SeriesByNode>>;
-  /** When the last reading of any node arrived, by this computer's clock
-   * (Date.now()); null if none has. */
-  lastArrival: number | null;
+  /** Whether readings are still arriving (useStreaming); true in a replay. */
+  streaming: boolean;
+  /** Replaying a recorded session: the moment shown (ms). */
+  at?: number;
   showEstimate?: boolean;
+  /** Extra toolbar content for a chart's larger view. */
+  controls?: ReactNode;
 }
 
 const STATUS_TEXT = { ok: "OK", warn: "Caution", danger: "Danger", unknown: "No limit for this unit" };
@@ -35,17 +40,9 @@ function stateText(state: NodeState | undefined): string {
  *
  * Consuming apps must define the `.suit-*` CSS classes (see
  * shared-ui/README.md). */
-export function SuitView({ latest, history, lastArrival, showEstimate = true }: SuitViewProps) {
+export function SuitView({ latest, history, streaming, at, showEstimate = true, controls }: SuitViewProps) {
   const [selected, setSelected] = useState<string | null>(null);
-  // Re-checked every second, so circles go grey when readings stop coming.
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const streaming = lastArrival !== null && now - lastArrival <= SILENT_AFTER_MS;
-  const states = nodeStates(latest, streaming);
+  const states = nodeStates(latest, streaming, at);
   const onSuit = new Set(SUIT_SPOTS.map((spot) => spot.nodeId));
   const others = Object.values(states).filter((state) => !onSuit.has(state.nodeId));
   const selectedState = selected ? states[selected] : undefined;
@@ -137,12 +134,21 @@ export function SuitView({ latest, history, lastArrival, showEstimate = true }: 
 
       <div className="suit-detail">
         {selectedState ? (
-          <NodeDetail state={selectedState} history={history} showEstimate={showEstimate} />
+          <NodeDetail
+            key={selectedState.nodeId}
+            state={selectedState}
+            history={history}
+            at={at}
+            showEstimate={showEstimate}
+            controls={controls}
+          />
         ) : (
           <p className="suit-hint">
             {Object.values(states).some((state) => state.active)
               ? "Choose a colored circle to see that sensor's charts."
-              : "No sensors are reporting yet. Circles light up as readings arrive."}
+              : at !== undefined
+                ? "No sensors were reporting at this moment."
+                : "No sensors are reporting. Circles light up as readings arrive."}
           </p>
         )}
       </div>
@@ -153,50 +159,112 @@ export function SuitView({ latest, history, lastArrival, showEstimate = true }: 
 function NodeDetail({
   state,
   history,
+  at,
   showEstimate,
-}: {
-  state: NodeState;
-  history: SuitViewProps["history"];
-  showEstimate: boolean;
-}) {
-  const label = SUIT_SPOTS.find((spot) => spot.nodeId === state.nodeId)?.label ?? state.nodeId;
+  controls,
+}: Pick<SuitViewProps, "history" | "at" | "controls"> & { state: NodeState; showEstimate: boolean }) {
+  const [expanded, setExpanded] = useState<SensorType | null>(null);
+  const label = nodeLabel(state.nodeId);
   const sensors = SENSOR_TYPES.filter((type) => state.readings.some((r) => r.sensor_type === type));
+
+  const title = (type: SensorType) => {
+    const reading = state.readings.find((r) => r.sensor_type === type)!;
+    const current = state.active && !state.silentSensors.includes(type);
+    return (
+      <>
+        {THRESHOLDS[type].label}{" "}
+        <span className="suit-reading">
+          {reading.value.toFixed(1)} {unitLabel(reading.unit)} ·{" "}
+          {current ? STATUS_TEXT[getStatus(type, reading.value, reading.unit)] : "no current data"}
+        </span>
+      </>
+    );
+  };
+  const chart = (type: SensorType, height: number | `${number}%`) => (
+    <NodeChart
+      sensorType={type}
+      nodeId={state.nodeId}
+      series={history[type]?.[state.nodeId]}
+      height={height}
+      at={at}
+      showEstimate={showEstimate}
+    />
+  );
+
   return (
     <>
       <h3>
         <span className="suit-legend-dot" style={{ background: nodeColor(state) }} /> {label}
         {label !== state.nodeId && <span className="suit-detail-id"> {state.nodeId}</span>}
       </h3>
-      {!state.active && <p className="sensor-panel-silent">This sensor has stopped reporting.</p>}
+      {!state.active && (
+        <p className="sensor-panel-silent">
+          {at === undefined ? "This sensor has stopped reporting." : "This sensor wasn't reporting at this moment."}
+        </p>
+      )}
       {state.silentSensors.length > 0 && (
         <p className="sensor-panel-silent">
           No data from {state.silentSensors.map((type) => THRESHOLDS[type].label).join(", ")}
         </p>
       )}
       <div className="suit-charts">
-        {sensors.map((type) => {
-          const reading = state.readings.find((r) => r.sensor_type === type)!;
-          const status = getStatus(type, reading.value, reading.unit);
-          return (
-            <div key={type} className="sensor-panel">
-              <h3>
-                {THRESHOLDS[type].label}{" "}
-                <span className="suit-reading">
-                  {reading.value.toFixed(1)} {unitLabel(reading.unit)} · {STATUS_TEXT[status]}
-                </span>
-              </h3>
-              <ThresholdLineChart
-                sensorType={type}
-                seriesByNode={{ [state.nodeId]: history[type]?.[state.nodeId] ?? [] }}
-                height={180}
-                showEstimate={showEstimate}
-                live
-              />
+        {sensors.map((type) => (
+          <ExpandablePanel
+            key={type}
+            label={`${label} ${THRESHOLDS[type].label}`}
+            onExpand={() => setExpanded(type)}
+          >
+            <div className="sensor-panel">
+              <h3>{title(type)}</h3>
+              {chart(type, 180)}
             </div>
-          );
-        })}
+          </ExpandablePanel>
+        ))}
       </div>
+      {expanded && sensors.includes(expanded) && (
+        <ChartModal
+          title={
+            <>
+              {label}: {title(expanded)}
+            </>
+          }
+          controls={controls}
+          onClose={() => setExpanded(null)}
+        >
+          {chart(expanded, "100%")}
+        </ChartModal>
+      )}
     </>
+  );
+}
+
+/** One node's chart. Kept apart so the series object stays the same between
+ * renders, and the chart's data isn't rebuilt each time. */
+function NodeChart({
+  sensorType,
+  nodeId,
+  series,
+  height,
+  at,
+  showEstimate,
+}: {
+  sensorType: SensorType;
+  nodeId: string;
+  series: SeriesPoint[] | undefined;
+  height: number | `${number}%`;
+  at?: number;
+  showEstimate: boolean;
+}) {
+  const seriesByNode = useMemo(() => ({ [nodeId]: series ?? [] }), [nodeId, series]);
+  return (
+    <ThresholdLineChart
+      sensorType={sensorType}
+      seriesByNode={seriesByNode}
+      height={height}
+      showEstimate={showEstimate}
+      live={at === undefined}
+      markerTime={at}
+    />
   );
 }
 

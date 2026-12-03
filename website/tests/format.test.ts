@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLastSeen, formatSessionLabel } from "../src/lib/format";
+import { formatLastSeen, formatSessionLabel, isSending } from "../src/lib/format";
 
 describe("formatLastSeen", () => {
   const now = new Date("2026-09-24T12:00:00Z");
@@ -53,5 +53,15 @@ describe("formatSessionLabel", () => {
     expect(formatSessionLabel({ ...base, name: "Breath test 2" })).toMatch(/^Breath test 2 — /);
     expect(formatSessionLabel({ ...base, name: null })).toBe(formatSessionLabel(base));
     expect(formatSessionLabel({ ...base, name: "  " })).toBe(formatSessionLabel(base));
+  });
+});
+
+describe("isSending", () => {
+  const now = new Date("2026-09-24T12:00:00Z");
+
+  it("goes by when the device last sent data", () => {
+    expect(isSending("2026-09-24T11:59:00Z", now)).toBe(true);
+    expect(isSending("2026-09-24T11:57:00Z", now)).toBe(false);
+    expect(isSending(null, now)).toBe(false);
   });
 });

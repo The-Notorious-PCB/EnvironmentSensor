@@ -1,5 +1,15 @@
 import { useMemo, useState } from "react";
-import { groupBySensorAndNode, SENSOR_TYPES, THRESHOLDS, ThresholdLineChart, withEstimates, withO2Percent } from "shared-ui";
+import {
+  groupBySensorAndNode,
+  SENSOR_TYPES,
+  SuitReplay,
+  THRESHOLDS,
+  ThresholdLineChart,
+  ViewTabs,
+  withEstimates,
+  withO2Percent,
+  type LiveTab,
+} from "shared-ui";
 import { useSessionReadings } from "../hooks/useSessionReadings";
 import { useSessions } from "../hooks/useSessions";
 
@@ -18,6 +28,7 @@ function formatSessionLabel(session: {
 export function PlaybackView() {
   const { sessions, loading: sessionsLoading, error: sessionsError } = useSessions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<LiveTab>("charts");
   const { readings, loading: readingsLoading, error: readingsError } = useSessionReadings(selectedId);
 
   const grouped = useMemo(() => withEstimates(groupBySensorAndNode(withO2Percent(readings))), [readings]);
@@ -51,14 +62,21 @@ export function PlaybackView() {
       )}
 
       {selectedId && sensorsWithData.length > 0 && (
-        <div className="sensor-grid">
-          {sensorsWithData.map((sensorType) => (
-            <div key={sensorType} className="sensor-panel">
-              <h3>{THRESHOLDS[sensorType].label}</h3>
-              <ThresholdLineChart sensorType={sensorType} seriesByNode={grouped[sensorType]!} height={220} />
+        <>
+          <ViewTabs value={tab} onChange={setTab} suitLabel="Replay suit" />
+          {tab === "suit" ? (
+            <SuitReplay key={readings[0].session_id} grouped={grouped} />
+          ) : (
+            <div className="sensor-grid">
+              {sensorsWithData.map((sensorType) => (
+                <div key={sensorType} className="sensor-panel">
+                  <h3>{THRESHOLDS[sensorType].label}</h3>
+                  <ThresholdLineChart sensorType={sensorType} seriesByNode={grouped[sensorType]!} height={220} />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
