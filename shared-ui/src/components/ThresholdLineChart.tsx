@@ -15,6 +15,7 @@ import { fitAxis } from "../lib/axisDomain";
 import type { SeriesByNode } from "../lib/groupReadings";
 import { seriesSlots } from "../lib/seriesColors";
 import { chartRows, timeAxis } from "../lib/timeAxis";
+import { axisUnit, unitLabel } from "../lib/unitLabel";
 import type { SensorType } from "../types";
 
 // Categorical series colors, in a fixed order validated for colour-vision
@@ -52,7 +53,8 @@ export interface ThresholdLineChartProps {
  * are drawn as background shading rather than coloring the line itself,
  * since a single node can have multiple points at different statuses.
  *
- * The x-axis is true time, shared by all nodes (lib/timeAxis.ts).
+ * The x-axis is true time, shared by all nodes (lib/timeAxis.ts); the y-axis
+ * is labelled with the readings' unit.
  *
  * The y-axis fits the data (see lib/axisDomain.ts) rather than spanning the
  * sensor's whole display range, so small changes are visible; the bands are
@@ -95,6 +97,7 @@ export function ThresholdLineChart({
 
   const rows = useMemo(() => chartRows(seriesByNode), [seriesByNode]);
   const time = useMemo(() => timeAxis(rows), [rows]);
+  const yUnit = useMemo(() => axisUnit(seriesByNode, threshold.unit), [seriesByNode, threshold]);
   const slots = seriesSlots(nodeIds.length);
 
   const [okLow, okHigh] = threshold.okRange;
@@ -122,6 +125,8 @@ export function ThresholdLineChart({
           tickFormatter={formatTime}
           stroke="var(--chart-axis)"
           tick={{ fontSize: 11 }}
+          height={42}
+          label={{ value: "Time", position: "insideBottom", fontSize: 11, fill: "var(--chart-axis)" }}
         />
         <YAxis
           domain={axis.domain}
@@ -129,7 +134,15 @@ export function ThresholdLineChart({
           allowDataOverflow
           stroke="var(--chart-axis)"
           tick={{ fontSize: 11 }}
-          width={44}
+          width={58}
+          label={{
+            value: yUnit,
+            angle: -90,
+            position: "insideLeft",
+            fontSize: 11,
+            fill: "var(--chart-axis)",
+            style: { textAnchor: "middle" },
+          }}
         />
         <Tooltip
           labelFormatter={formatTime}
@@ -137,7 +150,7 @@ export function ThresholdLineChart({
           // text color, which is near-white on the dark theme.
           labelStyle={{ color: "#000" }}
           formatter={(value: number, name: string, item) => [
-            `${Number(value.toFixed(2))} ${item.payload?.[`u${String(item.dataKey).slice(1)}`] ?? threshold.unit}`,
+            `${Number(value.toFixed(2))} ${unitLabel(item.payload?.[`u${String(item.dataKey).slice(1)}`] ?? threshold.unit)}`,
             name,
           ]}
         />

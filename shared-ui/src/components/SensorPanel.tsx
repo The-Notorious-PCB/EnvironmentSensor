@@ -43,7 +43,7 @@ export function SensorPanel({ sensorType, latestByNode, seriesByNode, showEstima
       <ThresholdLineChart
         sensorType={sensorType}
         seriesByNode={seriesByNode}
-        height={140}
+        height={180}
         showEstimate={showEstimate}
       />
     </div>

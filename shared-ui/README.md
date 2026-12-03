@@ -25,6 +25,7 @@ src/
     axisDomain.ts          y-axis fitted to the data
     timeAxis.ts            x-axis: all nodes' points on one true time axis
     recentHistory.ts       what a live chart keeps (the last 2 minutes)
+    unitLabel.ts           how units are written on screen (degC -> °C)
     seriesColors.ts        which color slot each node's lines take
     lagEstimate.ts         lag-compensated estimates: LiveEstimates for
                            live streams, withEstimates for whole sessions

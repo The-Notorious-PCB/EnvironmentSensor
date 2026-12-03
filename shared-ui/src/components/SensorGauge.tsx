@@ -1,6 +1,7 @@
 import { PolarAngleAxis, RadialBar, RadialBarChart, ResponsiveContainer } from "recharts";
 import { THRESHOLDS } from "../config/thresholds";
 import { getStatus, STATUS_COLOR } from "../lib/thresholdStatus";
+import { unitLabel } from "../lib/unitLabel";
 import type { SensorType } from "../types";
 
 function clamp(value: number, min: number, max: number): number {
@@ -43,7 +44,7 @@ export function SensorGauge({ sensorType, value, unit }: SensorGaugeProps) {
         </RadialBarChart>
       </ResponsiveContainer>
       <div className="sensor-gauge-value" style={{ color }}>
-        {value.toFixed(1)} <span className="sensor-gauge-unit">{unit}</span>
+        {value.toFixed(1)} <span className="sensor-gauge-unit">{unitLabel(unit)}</span>
       </div>
       <div className="sensor-gauge-status" style={{ color }}>
         {status === "unknown" ? "NO LIMIT FOR THIS UNIT" : status.toUpperCase()}

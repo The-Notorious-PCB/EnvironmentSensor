@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { SENSOR_TYPES, SensorPanel, THRESHOLDS, ThresholdLineChart, worstReading, type SensorType } from "shared-ui";
+import { SENSOR_TYPES, SensorPanel, THRESHOLDS, ThresholdLineChart, unitLabel, worstReading, type SensorType } from "shared-ui";
 import { ChartModal } from "../components/ChartModal";
 import { EstimateToggle } from "../components/EstimateToggle";
 import { ExpandablePanel } from "../components/ExpandablePanel";
@@ -83,7 +83,7 @@ export function LiveViewPage() {
               {expandedWorst && (
                 <span className="chart-modal-latest">
                   {" "}
-                  {Number(expandedWorst.reading.value.toFixed(2))} {expandedWorst.reading.unit}
+                  {Number(expandedWorst.reading.value.toFixed(2))} {unitLabel(expandedWorst.reading.unit)}
                   {expandedWorst.nodeCount > 1 && ` (${expandedWorst.reading.node_id})`}
                 </span>
               )}
